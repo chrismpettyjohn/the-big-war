@@ -1,31 +1,31 @@
 
 
-import type { HexCell } from '../game/map/map.types';
+import type { Tile } from '../game/map/map.types';
 import { CHUNK_SHIFT, CHUNK_SIZE, type TileImage, isPaved } from './tile-image';
 import { BufferImageSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { DIRECTIONS } from '@the-big-war/game-engine/world-tile/world-tile.constants';
-import type { AxialGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
-import { axialToPixel, gridAt, pixelToHex } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import { tileToPixel, gridAt, pixelToTile } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import {
-  HEX_BORDER_DARKEN,
-  HEX_BORDER_WIDTH,
+  TILE_BORDER_DARKEN,
+  TILE_BORDER_WIDTH,
   PAVE_CURB,
   PAVE_MORTAR,
   PAVE_OWNER_TINT,
   PAVE_STONES,
   PAVE_STREET,
-  hexShade,
+  tileShade,
   mixColor,
   ownerColor,
   shadeColor,
 } from './theme';
 
-export interface HexRange {
-  minQ: number;
-  maxQ: number;
-  minR: number;
-  maxR: number;
+export interface TileRange {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 interface ChunkSpan {
@@ -35,50 +35,50 @@ interface ChunkSpan {
   readonly maxY: number;
 }
 
-export function visibleHexRange(
-  grid: Pick<AxialGrid<unknown>, 'width' | 'height'>,
-  hexSize: number,
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number,
-): HexRange | null {
+export function visibleTileRange(
+  grid: Pick<TileGrid<unknown>, 'width' | 'height'>,
+  tileSize: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): TileRange | null {
   const corners: Pixel[] = [
-    { x: minX, y: minY },
-    { x: maxX, y: minY },
-    { x: minX, y: maxY },
-    { x: maxX, y: maxY },
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: left, y: bottom },
+    { x: right, y: bottom },
   ];
-  let minQ = Infinity;
-  let maxQ = -Infinity;
-  let minR = Infinity;
-  let maxR = -Infinity;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
   for (const corner of corners) {
-    const hex = pixelToHex(corner, hexSize);
-    if (hex.q < minQ) minQ = hex.q;
-    if (hex.q > maxQ) maxQ = hex.q;
-    if (hex.r < minR) minR = hex.r;
-    if (hex.r > maxR) maxR = hex.r;
+    const tile = pixelToTile(corner, tileSize);
+    if (tile.x < minX) minX = tile.x;
+    if (tile.x > maxX) maxX = tile.x;
+    if (tile.y < minY) minY = tile.y;
+    if (tile.y > maxY) maxY = tile.y;
   }
   
-  const clamped: HexRange = {
-    minQ: Math.max(0, minQ - 1),
-    maxQ: Math.min(grid.width - 1, maxQ + 1),
-    minR: Math.max(0, minR - 1),
-    maxR: Math.min(grid.height - 1, maxR + 1),
+  const clamped: TileRange = {
+    minX: Math.max(0, minX - 1),
+    maxX: Math.min(grid.width - 1, maxX + 1),
+    minY: Math.max(0, minY - 1),
+    maxY: Math.min(grid.height - 1, maxY + 1),
   };
-  if (clamped.minQ > clamped.maxQ || clamped.minR > clamped.maxR) return null;
+  if (clamped.minX > clamped.maxX || clamped.minY > clamped.maxY) return null;
   return clamped;
 }
 
-function stoneHash(q: number, r: number, row: number, col: number): number {
-  let h = (q * 73856093) ^ (r * 19349663) ^ (row * 83492791) ^ (col * 2654435761);
+function stoneHash(x: number, y: number, row: number, col: number): number {
+  let h = (x * 73856093) ^ (y * 19349663) ^ (row * 83492791) ^ (col * 2654435761);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) % PAVE_STONES.length;
 }
 
-function hexBorderColor(cell: HexCell): number {
-  return shadeColor(ownerColor(cell.owner), HEX_BORDER_DARKEN);
+function tileBorderColor(cell: Tile): number {
+  return shadeColor(ownerColor(cell.owner), TILE_BORDER_DARKEN);
 }
 
 const GLYPH_SIZE_RATIO = 0.3;
@@ -114,14 +114,14 @@ export class TerrainLayer {
   }
 
   draw(
-    grid: AxialGrid<HexCell>,
+    grid: TileGrid<Tile>,
     image: TileImage,
-    hexSize: number,
-    range: HexRange | null,
+    tileSize: number,
+    range: TileRange | null,
     tilePx: number,
     now: number,
   ): void {
-    this.syncTexture(image, hexSize, now);
+    this.syncTexture(image, tileSize, now);
     const detail = range !== null && tilePx >= DETAIL_TILE_PX;
     this.fillRoot.visible = detail;
     this.lineRoot.visible = detail;
@@ -129,7 +129,7 @@ export class TerrainLayer {
       this.releaseChunks(null);
       return;
     }
-    this.drawChunks(grid, image, hexSize, range);
+    this.drawChunks(grid, image, tileSize, range);
   }
 
   invalidate(): void {
@@ -139,7 +139,7 @@ export class TerrainLayer {
     this.lastUpload = Number.NEGATIVE_INFINITY;
   }
 
-  private syncTexture(image: TileImage, hexSize: number, now: number): void {
+  private syncTexture(image: TileImage, tileSize: number, now: number): void {
     if (this.image !== image) {
       this.releaseChunks(null);
       this.tiles.texture.destroy(false);
@@ -156,15 +156,15 @@ export class TerrainLayer {
       this.uploaded = image.version;
       this.lastUpload = now;
     }
-    this.tiles.scale.set(hexSize);
+    this.tiles.scale.set(tileSize);
     if (image.version === this.uploaded || now - this.lastUpload < UPLOAD_INTERVAL_MS) return;
     this.uploaded = image.version;
     this.lastUpload = now;
     this.source?.update();
   }
 
-  private drawChunks(grid: AxialGrid<HexCell>, image: TileImage, hexSize: number, range: HexRange): void {
-    const span = { minX: range.minQ >> CHUNK_SHIFT, maxX: range.maxQ >> CHUNK_SHIFT, minY: range.minR >> CHUNK_SHIFT, maxY: range.maxR >> CHUNK_SHIFT };
+  private drawChunks(grid: TileGrid<Tile>, image: TileImage, tileSize: number, range: TileRange): void {
+    const span = { minX: range.minX >> CHUNK_SHIFT, maxX: range.maxX >> CHUNK_SHIFT, minY: range.minY >> CHUNK_SHIFT, maxY: range.maxY >> CHUNK_SHIFT };
     this.releaseChunks(span);
     let budget = CHUNK_BUILDS_PER_FRAME;
     for (let y = span.minY; y <= span.maxY; y++) {
@@ -176,7 +176,7 @@ export class TerrainLayer {
         chunk ??= this.acquireChunk(key);
         budget--;
         chunk.version = version;
-        this.buildChunk(chunk, grid, image, hexSize, x, y);
+        this.buildChunk(chunk, grid, image, tileSize, x, y);
       }
     }
   }
@@ -209,85 +209,85 @@ export class TerrainLayer {
     }
   }
 
-  private buildChunk(chunk: Chunk, grid: AxialGrid<HexCell>, image: TileImage, hexSize: number, chunkX: number, chunkY: number): void {
+  private buildChunk(chunk: Chunk, grid: TileGrid<Tile>, image: TileImage, tileSize: number, chunkX: number, chunkY: number): void {
     const { fills, lines } = chunk;
     fills.clear();
     lines.clear();
-    const minQ = chunkX << CHUNK_SHIFT;
-    const minR = chunkY << CHUNK_SHIFT;
-    const maxQ = Math.min(grid.width, minQ + CHUNK_SIZE);
-    const maxR = Math.min(grid.height, minR + CHUNK_SIZE);
-    const owners = (q: number, r: number): number | null =>
-      q < 0 || r < 0 || q >= grid.width || r >= grid.height ? null : (grid.cells[r * grid.width + q]?.owner ?? null);
+    const minX = chunkX << CHUNK_SHIFT;
+    const minY = chunkY << CHUNK_SHIFT;
+    const maxX = Math.min(grid.width, minX + CHUNK_SIZE);
+    const maxY = Math.min(grid.height, minY + CHUNK_SIZE);
+    const owners = (x: number, y: number): number | null =>
+      x < 0 || y < 0 || x >= grid.width || y >= grid.height ? null : (grid.cells[y * grid.width + x]?.owner ?? null);
 
-    for (let r = minR; r < maxR; r++) {
-      for (let q = minQ; q < maxQ; q++) {
-        const at = r * grid.width + q;
+    for (let y = minY; y < maxY; y++) {
+      for (let x = minX; x < maxX; x++) {
+        const at = y * grid.width + x;
         const cell = grid.cells[at];
         if (!cell) continue;
         if (isPaved(cell)) {
-          this.drawPavement(fills, grid, cell, hexSize);
+          this.drawPavement(fills, grid, cell, tileSize);
         } else {
           const color = image.fillColor(grid, at);
           if (color !== image.pixelColor(grid, at)) {
-            fills.rect(q * hexSize - 1, r * hexSize - 1, hexSize + 2, hexSize + 2);
+            fills.rect(x * tileSize - 1, y * tileSize - 1, tileSize + 2, tileSize + 2);
             fills.fill({ color });
           }
         }
         if (cell.owner >= 0) {
-          const x = q * hexSize;
-          const y = r * hexSize;
+          const px = x * tileSize;
+          const py = y * tileSize;
           let edged = false;
           for (const dir of DIRECTIONS) {
-            if (owners(q + dir.q, r + dir.r) === cell.owner) continue;
-            const x0 = dir.q === 1 ? x + hexSize : x;
-            const y0 = dir.r === 1 ? y + hexSize : y;
-            const x1 = dir.q === 0 ? x + hexSize : x0;
-            const y1 = dir.r === 0 ? y + hexSize : y0;
+            if (owners(x + dir.x, y + dir.y) === cell.owner) continue;
+            const x0 = dir.x === 1 ? px + tileSize : px;
+            const y0 = dir.y === 1 ? py + tileSize : py;
+            const x1 = dir.x === 0 ? px + tileSize : x0;
+            const y1 = dir.y === 0 ? py + tileSize : y0;
             lines.moveTo(x0, y0);
             lines.lineTo(x1, y1);
             edged = true;
           }
-          if (edged) lines.stroke({ width: HEX_BORDER_WIDTH, color: hexBorderColor(cell), alpha: 1 });
+          if (edged) lines.stroke({ width: TILE_BORDER_WIDTH, color: tileBorderColor(cell), alpha: 1 });
         }
       }
     }
-    this.drawGlyphs(lines, grid, hexSize, minQ, minR, maxQ, maxR);
+    this.drawGlyphs(lines, grid, tileSize, minX, minY, maxX, maxY);
   }
 
-  private drawPavement(g: Graphics, grid: AxialGrid<HexCell>, cell: HexCell, hexSize: number): void {
-    const { q, r } = cell;
-    const x = q * hexSize;
-    const y = r * hexSize;
-    const unit = hexSize / 16;
+  private drawPavement(g: Graphics, grid: TileGrid<Tile>, cell: Tile, tileSize: number): void {
+    const { x, y } = cell;
+    const px = x * tileSize;
+    const py = y * tileSize;
+    const unit = tileSize / 16;
     const tint = (color: number) => (cell.owner >= 0 ? mixColor(color, ownerColor(cell.owner), PAVE_OWNER_TINT) : color);
 
-    g.rect(x, y, hexSize, hexSize);
+    g.rect(px, py, tileSize, tileSize);
     g.fill({ color: tint(PAVE_MORTAR) });
     PAVE_STONES.forEach((stone, shade) => {
       for (let row = 0; row < 4; row++) {
         const offset = row % 2 === 1 ? -2.5 : 0;
         for (let col = 0, left = offset; left < 16; col++, left += 5) {
-          if (stoneHash(q, r, row, col) !== shade) continue;
+          if (stoneHash(x, y, row, col) !== shade) continue;
           const from = Math.max(0, left) + 0.5;
           const to = Math.min(16, left + 5) - 0.5;
           if (to <= from) continue;
-          g.rect(x + from * unit, y + (row * 4 + 0.5) * unit, (to - from) * unit, 3 * unit);
+          g.rect(px + from * unit, py + (row * 4 + 0.5) * unit, (to - from) * unit, 3 * unit);
         }
       }
       g.fill({ color: tint(stone) });
     });
 
-    const links = DIRECTIONS.filter(dir => isPaved(gridAt(grid, { q: q + dir.q, r: r + dir.r })));
+    const links = DIRECTIONS.filter(dir => isPaved(gridAt(grid, { x: x + dir.x, y: y + dir.y })));
     if (links.length === 0) return;
-    const cx = x + hexSize / 2;
-    const cy = y + hexSize / 2;
+    const cx = px + tileSize / 2;
+    const cy = py + tileSize / 2;
     const street = (pad: number) => {
       const half = 2 * unit + pad;
       g.rect(cx - half, cy - half, half * 2, half * 2);
       for (const dir of links) {
-        if (dir.q !== 0) g.rect(dir.q > 0 ? cx : x, cy - half, hexSize / 2, half * 2);
-        else g.rect(cx - half, dir.r > 0 ? cy : y, half * 2, hexSize / 2);
+        if (dir.x !== 0) g.rect(dir.x > 0 ? cx : px, cy - half, tileSize / 2, half * 2);
+        else g.rect(cx - half, dir.y > 0 ? cy : py, half * 2, tileSize / 2);
       }
     };
     street(unit * 0.75);
@@ -298,29 +298,29 @@ export class TerrainLayer {
 
   private drawGlyphs(
     g: Graphics,
-    grid: AxialGrid<HexCell>,
-    hexSize: number,
-    minQ: number,
-    minR: number,
-    maxQ: number,
-    maxR: number,
+    grid: TileGrid<Tile>,
+    tileSize: number,
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
   ): void {
-    const scale = hexSize * GLYPH_SIZE_RATIO;
-    for (let r = minR; r < maxR; r++) {
-      for (let q = minQ; q < maxQ; q++) {
-        const terrain = grid.cells[r * grid.width + q]?.terrain;
+    const scale = tileSize * GLYPH_SIZE_RATIO;
+    for (let y = minY; y < maxY; y++) {
+      for (let x = minX; x < maxX; x++) {
+        const terrain = grid.cells[y * grid.width + x]?.terrain;
         if (terrain !== 'forest' && terrain !== 'ore' && terrain !== 'mountain') continue;
-        const center = axialToPixel({ q, r }, hexSize);
-        if (terrain === 'forest') this.drawTrees(g, center, scale, q, r);
+        const center = tileToPixel({ x, y }, tileSize);
+        if (terrain === 'forest') this.drawTrees(g, center, scale, x, y);
         else if (terrain === 'ore') this.drawOre(g, center, scale);
         else this.drawMountain(g, center, scale);
       }
     }
   }
 
-  private drawTrees(g: Graphics, center: Pixel, scale: number, q: number, r: number): void {
+  private drawTrees(g: Graphics, center: Pixel, scale: number, x: number, y: number): void {
     
-    const jitter = (hexShade(q, r) - 1) * 2;
+    const jitter = (tileShade(x, y) - 1) * 2;
     const offsets: readonly [number, number][] = [
       [-scale * 0.55, scale * 0.2],
       [scale * 0.5, scale * 0.35],

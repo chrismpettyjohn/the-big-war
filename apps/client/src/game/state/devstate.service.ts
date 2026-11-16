@@ -7,12 +7,12 @@ import type { GameConfig } from '../config/config.types';
 import { NEUTRAL_OWNER } from '../empire/empire.constants';
 import { createBuilding } from '../building/building.service';
 import type { BuildingKind } from '../building/building.types';
+import type { Tile, MapGrid, Terrain } from '../map/map.types';
 import { DEFAULT_GAME_CONFIG } from '../config/config.constants';
-import type { HexCell, HexGrid, Terrain } from '../map/map.types';
 import type { Rng } from '@the-big-war/game-engine/rng/rng.types';
 import { clamp } from '@the-big-war/game-engine/math/math.service';
 import { setBuilding, setOwner } from '../map/world-index.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { createRng, nextFloat, nextInt } from '@the-big-war/game-engine/rng/rng.service';
 import { area, makeGrid, gridIndex } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
@@ -41,34 +41,34 @@ function devEmpires(config: GameConfig): Empire[] {
   return empires;
 }
 
-function capitalFor(state: GameState, id: number): Axial {
+function capitalFor(state: GameState, id: number): TileCoord {
   const cx = Math.floor(state.grid.width / 2);
   const cy = Math.floor(state.grid.height / 2);
   const count = state.empires.length;
   const angle = (2 * Math.PI * id) / Math.max(1, count);
   const radius = Math.floor(Math.min(state.grid.width, state.grid.height) * 0.3);
-  const q = Math.round(cx + radius * Math.cos(angle));
-  const r = Math.round(cy + radius * Math.sin(angle));
+  const x = Math.round(cx + radius * Math.cos(angle));
+  const y = Math.round(cy + radius * Math.sin(angle));
   return {
-    q: clamp(q, 1, state.grid.width - 2),
-    r: clamp(r, 1, state.grid.height - 2),
+    x: clamp(x, 1, state.grid.width - 2),
+    y: clamp(y, 1, state.grid.height - 2),
   };
 }
 
-function cellAt(grid: HexGrid, hex: Axial): HexCell | undefined {
-  return grid.cells[gridIndex(grid, hex.q, hex.r)];
+function cellAt(grid: MapGrid, tile: TileCoord): Tile | undefined {
+  return grid.cells[gridIndex(grid, tile.x, tile.y)];
 }
 
 function seedCapitals(state: GameState, rng: Rng): void {
   const grid = state.grid;
-  const build = (cell: HexCell, kind: BuildingKind, level = 1): void => {
+  const build = (cell: Tile, kind: BuildingKind, level = 1): void => {
     setBuilding(state, cell, createBuilding(state, kind, level, 0));
   };
 
   for (const empire of state.empires) {
     const capital = capitalFor(state, empire.id);
-    for (const hex of area(capital, 2)) {
-      const cell = cellAt(grid, hex);
+    for (const tile of area(capital, 2)) {
+      const cell = cellAt(grid, tile);
       if (!cell) continue;
       setOwner(state, cell, empire.id);
     }
@@ -86,9 +86,9 @@ function seedCapitals(state: GameState, rng: Rng): void {
 
 export function createDevState(config: GameConfig = DEFAULT_GAME_CONFIG): GameState {
   const rng = createRng(config.map.seed);
-  const grid = makeGrid<HexCell>(config.map.width, config.map.height, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid = makeGrid<Tile>(config.map.width, config.map.height, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: devTerrain(rng),
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
@@ -99,7 +99,7 @@ export function createDevState(config: GameConfig = DEFAULT_GAME_CONFIG): GameSt
   seedCapitals(state, rng);
 
   for (const empire of state.empires) {
-    empire.hexCount = grid.cells.filter(cell => cell.owner === empire.id).length;
+    empire.tileCount = grid.cells.filter(cell => cell.owner === empire.id).length;
   }
 
   return state;

@@ -25,7 +25,7 @@ function summary(state: GameState, bots: readonly Bot[]): string {
       }
       const built = [...kinds].map(([kind, count]) => `${kind}${count}`).join(' ');
       const label = Object.keys(LEVELS).find(name => LEVELS[name] === DIFFICULTIES[bot.empire]) ?? '?';
-      return `  #${bot.empire} ${label} ${empire.alive ? '' : 'DEAD '}hex=${empire.hexCount} gold=${empire.gold.toFixed(0)} +${empire.goldBalance.toFixed(2)}/s civ=${empire.civilians.toFixed(1)} units=${unitsOf(state, bot.empire).length} | ${built}`;
+      return `  #${bot.empire} ${label} ${empire.alive ? '' : 'DEAD '}tile=${empire.tileCount} gold=${empire.gold.toFixed(0)} +${empire.goldBalance.toFixed(2)}/s civ=${empire.civilians.toFixed(1)} units=${unitsOf(state, bot.empire).length} | ${built}`;
     })
     .join('\n');
 }

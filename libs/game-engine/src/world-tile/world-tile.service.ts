@@ -1,41 +1,41 @@
 import { DIRECTIONS } from './world-tile.constants';
-import type { Axial, AxialGrid, Pixel } from './world-tile.types';
+import type { TileCoord, TileGrid, Pixel } from './world-tile.types';
 
-export function neighbor(hex: Axial, direction: number): Axial {
+export function neighbor(tile: TileCoord, direction: number): TileCoord {
   const dir = DIRECTIONS[direction];
-  if (!dir) return { q: hex.q, r: hex.r };
-  return { q: hex.q + dir.q, r: hex.r + dir.r };
+  if (!dir) return { x: tile.x, y: tile.y };
+  return { x: tile.x + dir.x, y: tile.y + dir.y };
 }
 
-export function neighbors(hex: Axial): Axial[] {
-  return DIRECTIONS.map(dir => ({ q: hex.q + dir.q, r: hex.r + dir.r }));
+export function neighbors(tile: TileCoord): TileCoord[] {
+  return DIRECTIONS.map(dir => ({ x: tile.x + dir.x, y: tile.y + dir.y }));
 }
 
-export function isAxialInt(hex: Axial): boolean {
-  return Number.isInteger(hex.q) && Number.isInteger(hex.r);
+export function isTileInt(tile: TileCoord): boolean {
+  return Number.isInteger(tile.x) && Number.isInteger(tile.y);
 }
 
-export function distance(a: Axial, b: Axial): number {
-  return Math.max(0, Math.ceil(Math.hypot(a.q - b.q, a.r - b.r) - 1e-9));
+export function distance(a: TileCoord, b: TileCoord): number {
+  return Math.max(0, Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) - 1e-9));
 }
 
-export function hexRound(frac: Axial): Axial {
-  return { q: Math.round(frac.q) + 0, r: Math.round(frac.r) + 0 };
+export function tileRound(frac: TileCoord): TileCoord {
+  return { x: Math.round(frac.x) + 0, y: Math.round(frac.y) + 0 };
 }
 
-export function axialToPixel(hex: Axial, size: number): Pixel {
-  return { x: (hex.q + 0.5) * size, y: (hex.r + 0.5) * size };
+export function tileToPixel(tile: TileCoord, size: number): Pixel {
+  return { x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size };
 }
 
-export function pixelToAxialFractional(pixel: Pixel, size: number): Axial {
-  return { q: pixel.x / size - 0.5, r: pixel.y / size - 0.5 };
+export function pixelToTileFractional(pixel: Pixel, size: number): TileCoord {
+  return { x: pixel.x / size - 0.5, y: pixel.y / size - 0.5 };
 }
 
-export function pixelToHex(pixel: Pixel, size: number): Axial {
-  return { q: Math.floor(pixel.x / size) + 0, r: Math.floor(pixel.y / size) + 0 };
+export function pixelToTile(pixel: Pixel, size: number): TileCoord {
+  return { x: Math.floor(pixel.x / size) + 0, y: Math.floor(pixel.y / size) + 0 };
 }
 
-export function hexCorners(center: Pixel, size: number): Pixel[] {
+export function tileCorners(center: Pixel, size: number): Pixel[] {
   const half = size / 2;
   return [
     { x: center.x - half, y: center.y - half },
@@ -46,55 +46,55 @@ export function hexCorners(center: Pixel, size: number): Pixel[] {
 }
 
 export function cornerPoints(center: Pixel, size: number): number[] {
-  return hexCorners(center, size).flatMap(corner => [corner.x, corner.y]);
+  return tileCorners(center, size).flatMap(corner => [corner.x, corner.y]);
 }
 
-export function ring(center: Axial, radius: number): Axial[] {
-  if (radius <= 0) return [{ q: center.q, r: center.r }];
-  const results: Axial[] = [];
+export function ring(center: TileCoord, radius: number): TileCoord[] {
+  if (radius <= 0) return [{ x: center.x, y: center.y }];
+  const results: TileCoord[] = [];
   for (let r = -radius; r <= radius; r++) {
-    for (let q = -radius; q <= radius; q++) {
-      const hex = { q: center.q + q, r: center.r + r };
-      if (distance(center, hex) === radius) results.push(hex);
+    for (let x = -radius; x <= radius; x++) {
+      const tile = { x: center.x + x, y: center.y + r };
+      if (distance(center, tile) === radius) results.push(tile);
     }
   }
   return results;
 }
 
-export function area(center: Axial, radius: number): Axial[] {
-  if (radius <= 0) return [{ q: center.q, r: center.r }];
-  const rings: Axial[][] = Array.from({ length: radius + 1 }, () => []);
+export function area(center: TileCoord, radius: number): TileCoord[] {
+  if (radius <= 0) return [{ x: center.x, y: center.y }];
+  const rings: TileCoord[][] = Array.from({ length: radius + 1 }, () => []);
   for (let r = -radius; r <= radius; r++) {
-    for (let q = -radius; q <= radius; q++) {
-      const hex = { q: center.q + q, r: center.r + r };
-      const gap = distance(center, hex);
-      if (gap <= radius) rings[gap]!.push(hex);
+    for (let x = -radius; x <= radius; x++) {
+      const tile = { x: center.x + x, y: center.y + r };
+      const gap = distance(center, tile);
+      if (gap <= radius) rings[gap]!.push(tile);
     }
   }
   return rings.flat();
 }
 
-export function gridInBounds<T>(grid: AxialGrid<T>, q: number, r: number): boolean {
-  return q >= 0 && r >= 0 && q < grid.width && r < grid.height;
+export function gridInBounds<T>(grid: TileGrid<T>, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < grid.width && y < grid.height;
 }
 
-export function gridIndex<T>(grid: AxialGrid<T>, q: number, r: number): number {
-  return r * grid.width + q;
+export function gridIndex<T>(grid: TileGrid<T>, x: number, y: number): number {
+  return y * grid.width + x;
 }
 
-export function gridAt<T>(grid: AxialGrid<T>, hex: Axial): T | undefined {
-  if (!gridInBounds(grid, hex.q, hex.r)) return undefined;
-  return grid.cells[gridIndex(grid, hex.q, hex.r)];
+export function gridAt<T>(grid: TileGrid<T>, tile: TileCoord): T | undefined {
+  if (!gridInBounds(grid, tile.x, tile.y)) return undefined;
+  return grid.cells[gridIndex(grid, tile.x, tile.y)];
 }
 
-export function gridCoord<T>(grid: AxialGrid<T>, index: number): Axial {
-  return { q: index % grid.width, r: Math.floor(index / grid.width) };
+export function gridCoord<T>(grid: TileGrid<T>, index: number): TileCoord {
+  return { x: index % grid.width, y: Math.floor(index / grid.width) };
 }
 
-export function makeGrid<T>(width: number, height: number, fill: (hex: Axial) => T): AxialGrid<T> {
+export function makeGrid<T>(width: number, height: number, fill: (tile: TileCoord) => T): TileGrid<T> {
   const cells: T[] = [];
-  for (let r = 0; r < height; r++) {
-    for (let q = 0; q < width; q++) cells.push(fill({ q, r }));
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) cells.push(fill({ x, y }));
   }
   return { width, height, cells };
 }

@@ -1,6 +1,6 @@
 import type { EmpireId } from '../empire/empire.types';
 import type { BuildingId } from '../building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export type UnitId = number;
 
@@ -83,8 +83,8 @@ export interface Unit {
 
 export interface Boarding {
   readonly group: UnitId;
-  readonly port: Axial;
-  readonly focus: Axial;
+  readonly port: TileCoord;
+  readonly focus: TileCoord;
 }
 
 export interface ProductionQueue {

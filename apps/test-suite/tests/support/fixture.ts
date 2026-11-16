@@ -3,7 +3,7 @@ import type { Empire } from '@the-big-war/client/game/empire/empire.types';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
 import { setBuilding } from '@the-big-war/client/game/map/world-index.service';
 import type { Unit, UnitKind } from '@the-big-war/client/game/unit/unit.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { emptyModifierTotals } from '@the-big-war/client/game/modifier/modifier.service';
 
 const STAGING_KINDS: readonly string[] = ['city', 'barracks'];
@@ -24,7 +24,7 @@ export function testEmpire(fields: Partial<Empire> & { readonly id: number }): E
     bonuses: emptyModifierTotals(),
     research: { completed: [], chosen: {}, active: null },
     unlocks: [],
-    hexCount: 0,
+    tileCount: 0,
     alive: true,
     eliminatedAt: null,
     ...fields,
@@ -37,10 +37,10 @@ export function clearStaging(state: GameState): void {
   }
 }
 
-export function spawnUnits(state: GameState, empire: number, hex: Axial, count: number, kind: UnitKind = 'infantry'): Unit[] {
-  const size = state.config.map.hexSize;
+export function spawnUnits(state: GameState, empire: number, tile: TileCoord, count: number, kind: UnitKind = 'infantry'): Unit[] {
+  const size = state.config.map.tileSize;
   return Array.from({ length: count }, () => {
-    const unit = createUnit(state, kind, empire, (hex.q + 0.5) * size, (hex.r + 0.5) * size);
+    const unit = createUnit(state, kind, empire, (tile.x + 0.5) * size, (tile.y + 0.5) * size);
     state.units.push(unit);
     return unit;
   });

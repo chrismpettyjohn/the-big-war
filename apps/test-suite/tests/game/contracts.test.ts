@@ -18,14 +18,14 @@ describe('devstate', () => {
     expect(state.grid.cells.length).toBe(state.config.map.width * state.config.map.height);
     expect(state.empires.length).toBe(state.config.start.empireCount);
     expect(state.status).toBe('playing');
-    expect(state.landHexCount).toBeGreaterThan(0);
-    expect(state.landHexCount).toBe(state.grid.cells.filter(cell => cell.terrain !== 'water').length);
+    expect(state.landTileCount).toBeGreaterThan(0);
+    expect(state.landTileCount).toBe(state.grid.cells.filter(cell => cell.terrain !== 'water').length);
 
     const owned = state.grid.cells.filter(cell => cell.owner !== NEUTRAL_OWNER);
     expect(owned.length).toBeGreaterThan(0);
     
     for (const empire of state.empires) {
-      expect(empire.hexCount).toBeGreaterThan(0);
+      expect(empire.tileCount).toBeGreaterThan(0);
       expect(state.grid.cells.some(cell => cell.owner === empire.id && cell.building?.kind === 'city')).toBe(true);
     }
     
@@ -142,6 +142,6 @@ describe('config sanity', () => {
     expect(DEFAULT_GAME_CONFIG.cannon.cooldown).toBe(30);
     expect(DEFAULT_GAME_CONFIG.demolish.durationSeconds).toBe(10);
     expect(DEFAULT_GAME_CONFIG.diplomacy.treatySeconds).toBe(60);
-    expect(gridAt(createDevState().grid, { q: 0, r: 0 })).toBeDefined();
+    expect(gridAt(createDevState().grid, { x: 0, y: 0 })).toBeDefined();
   });
 });

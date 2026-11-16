@@ -7,10 +7,10 @@ import { describe, expect, test } from 'bun:test';
 import { createRng } from '@the-big-war/game-engine/rng/rng.service';
 import type { Empire } from '@the-big-war/client/game/empire/empire.types';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
+import type { Tile, MapGrid } from '@the-big-war/client/game/map/map.types';
 import { dispatch } from '@the-big-war/client/game/commands/commands.service';
 import { FACTIONS } from '@the-big-war/client/game/faction/faction.constants';
 import type { GameConfig } from '@the-big-war/client/game/config/config.types';
-import type { HexCell, HexGrid } from '@the-big-war/client/game/map/map.types';
 import type { Command } from '@the-big-war/client/game/commands/commands.types';
 import { NEUTRAL_OWNER } from '@the-big-war/client/game/empire/empire.constants';
 import { declareWar } from '@the-big-war/client/game/diplomacy/diplomacy.service';
@@ -33,9 +33,9 @@ function tinyConfig(overrides: Partial<GameConfig> = {}): GameConfig {
 }
 
 function makeState(config: GameConfig = tinyConfig()): GameState {
-  const grid: HexGrid = makeGrid<HexCell>(config.map.width, config.map.height, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid: MapGrid = makeGrid<Tile>(config.map.width, config.map.height, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: 'plain',
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
@@ -63,7 +63,7 @@ function makeState(config: GameConfig = tinyConfig()): GameState {
     unitEvents: [],
     nextUnitEventId: 1,
     spawnSites: [],
-    landHexCount: grid.cells.length,
+    landTileCount: grid.cells.length,
     map: labelWorld(grid),
     elapsed: 0,
     tick: 0,
@@ -78,10 +78,10 @@ function makeState(config: GameConfig = tinyConfig()): GameState {
     agentAccumulator: 0,
   };
   const half = grid.width / 2;
-  for (const cell of grid.cells) setOwner(state, cell, cell.q < half ? 0 : 1);
+  for (const cell of grid.cells) setOwner(state, cell, cell.x < half ? 0 : 1);
   for (const empire of empires) {
-    const q = empire.id === 0 ? 0 : grid.width - 1;
-    setBuilding(state, gridAt(grid, { q, r: 0 })!, makeBuilding(state, 'city'));
+    const x = empire.id === 0 ? 0 : grid.width - 1;
+    setBuilding(state, gridAt(grid, { x, y: 0 })!, makeBuilding(state, 'city'));
   }
   return state;
 }
@@ -90,22 +90,22 @@ function makeBuilding(state: GameState, kind: BuildingKind, level = 1): Building
   return { id: state.nextBuildingId++, kind, level, cooldown: 0, growth: 0, demolishAt: null, buildRemaining: 0, gatherers: [], shipBuild: 0, shellDamage: 0 };
 }
 
-function borderEdge(state: GameState, left: number, right: number): { a: { q: number; r: number }; b: { q: number; r: number } } {
+function borderEdge(state: GameState, left: number, right: number): { a: { x: number; y: number }; b: { x: number; y: number } } {
   for (const cell of state.grid.cells) {
     if (cell.owner !== left) continue;
-    const east = gridAt(state.grid, { q: cell.q + 1, r: cell.r });
-    if (east && east.owner === right) return { a: { q: cell.q, r: cell.r }, b: { q: cell.q + 1, r: cell.r } };
+    const east = gridAt(state.grid, { x: cell.x + 1, y: cell.y });
+    if (east && east.owner === right) return { a: { x: cell.x, y: cell.y }, b: { x: cell.x + 1, y: cell.y } };
   }
   throw new Error('no border edge');
 }
 
 describe('PlaceBuilding', () => {
-  test('places a market on an owned, spaced, plain hex', () => {
+  test('places a market on an owned, spaced, plain tile', () => {
     const state = makeState();
     
-    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     expect(result.ok).toBe(true);
-    expect(gridAt(state.grid, { q: 3, r: 2 })!.building?.kind).toBe('market');
+    expect(gridAt(state.grid, { x: 3, y: 2 })!.building?.kind).toBe('market');
     expect(state.empires[0]!.gold).toBeLessThan(1000);
   });
 
@@ -113,7 +113,7 @@ describe('PlaceBuilding', () => {
     const state = makeState();
     const before = state.empires[0]!.gold;
     state.empires[0]!.bonuses = { ...state.empires[0]!.bonuses, buildCost: { add: 0, mul: 0.5 } };
-    dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     const spent = before - state.empires[0]!.gold;
     expect(spent).toBeCloseTo(state.config.buildings.market.cost * 0.5, 6);
   });
@@ -121,7 +121,7 @@ describe('PlaceBuilding', () => {
   test('rejects with insufficient_gold when the treasury is short', () => {
     const state = makeState();
     state.empires[0]!.gold = 0;
-    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('insufficient_gold');
   });
@@ -129,11 +129,11 @@ describe('PlaceBuilding', () => {
   test('queues builds: gold is paid up front and only the oldest build progresses', () => {
     const state = makeState();
     const goldBefore = state.empires[0]!.gold;
-    const a = { q: 3, r: 2 };
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: a, kind: 'farm' }).ok).toBe(true);
+    const a = { x: 3, y: 2 };
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: a, kind: 'farm' }).ok).toBe(true);
     const spot = state.grid.cells.find(cell => !placementError(state, 0, cell, 'farm'))!;
-    const b = { q: spot.q, r: spot.r };
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: b, kind: 'farm' }).ok).toBe(true);
+    const b = { x: spot.x, y: spot.y };
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: b, kind: 'farm' }).ok).toBe(true);
     const farmCost = state.config.buildings.farm.cost;
     expect(state.empires[0]!.gold).toBeCloseTo(goldBefore - farmCost - farmCost * (1 + state.config.economy.buildingCostStep), 6);
     const spec = state.config.buildings.farm.buildSeconds;
@@ -150,53 +150,53 @@ describe('PlaceBuilding', () => {
   test('starts a build timer without consuming civilians', () => {
     const state = makeState();
     const civiliansBefore = state.empires[0]!.civilians;
-    dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
-    expect(gridAt(state.grid, { q: 3, r: 2 })!.building?.buildRemaining).toBe(state.config.buildings.market.buildSeconds);
+    dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
+    expect(gridAt(state.grid, { x: 3, y: 2 })!.building?.buildRemaining).toBe(state.config.buildings.market.buildSeconds);
     expect(state.empires[0]!.civilians).toBe(civiliansBefore);
   });
 
   test('each building of a kind costs more than the last', () => {
     const state = makeState();
     const before = buildingCost(state, 0, 'market');
-    dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     expect(buildingCost(state, 0, 'market')).toBeCloseTo(before * (1 + state.config.economy.buildingCostStep), 6);
   });
 
-  test('rejects a hex owned by someone else', () => {
+  test('rejects a tile owned by someone else', () => {
     const state = makeState();
-    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 8, r: 2 }, kind: 'market' });
+    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 8, y: 2 }, kind: 'market' });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('invalid_target');
   });
 
   test('allows a building directly next to another building', () => {
     const state = makeState();
-    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 1, r: 0 }, kind: 'market' });
+    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 1, y: 0 }, kind: 'market' });
     expect(result.ok).toBe(true);
-    const neighbour = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 2, r: 0 }, kind: 'farm' });
+    const neighbour = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 2, y: 0 }, kind: 'farm' });
     expect(neighbour.ok).toBe(true);
   });
 
-  test('rejects a second building on an occupied hex', () => {
+  test('rejects a second building on an occupied tile', () => {
     const state = makeState();
-    dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
-    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'farm' });
+    dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
+    const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'farm' });
     expect(result.ok).toBe(false);
   });
 
   test('lumberjacks and miners can go on any open plain, far from their resource', () => {
     const state = makeState();
-    const lumberjack = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'lumberjack' });
+    const lumberjack = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'lumberjack' });
     expect(lumberjack.ok).toBe(true);
-    const miner = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 3 }, kind: 'miner' });
+    const miner = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 3 }, kind: 'miner' });
     expect(miner.ok).toBe(true);
   });
 
   test('rejects building on mountains and ore deposits', () => {
     for (const terrain of ['mountain', 'ore'] as const) {
       const state = makeState();
-      gridAt(state.grid, { q: 3, r: 2 })!.terrain = terrain;
-      const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'miner' });
+      gridAt(state.grid, { x: 3, y: 2 })!.terrain = terrain;
+      const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'miner' });
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.reason).toBe('invalid_target');
     }
@@ -204,21 +204,21 @@ describe('PlaceBuilding', () => {
 
   test('a lumberjack placed on forest clears it', () => {
     const withForest = makeState();
-    gridAt(withForest.grid, { q: 3, r: 2 })!.terrain = 'forest';
-    const accepted = dispatch(withForest, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'lumberjack' });
+    gridAt(withForest.grid, { x: 3, y: 2 })!.terrain = 'forest';
+    const accepted = dispatch(withForest, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'lumberjack' });
     expect(accepted.ok).toBe(true);
-    expect(gridAt(withForest.grid, { q: 3, r: 2 })!.building?.kind).toBe('lumberjack');
+    expect(gridAt(withForest.grid, { x: 3, y: 2 })!.building?.kind).toBe('lumberjack');
   });
 
   test('gates cannons behind the artillery research unlock', () => {
     const locked = makeState();
-    const result = dispatch(locked, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'cannon' });
+    const result = dispatch(locked, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'cannon' });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('not_researched');
 
     const unlocked = makeState();
     unlocked.empires[0]!.unlocks.push('building:cannon');
-    const ok = dispatch(unlocked, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'cannon' });
+    const ok = dispatch(unlocked, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'cannon' });
     expect(ok.ok).toBe(true);
   });
 });
@@ -232,7 +232,7 @@ describe('PlaceBuilding field works', () => {
     test(`gates ${kind} behind the ${nodeId} research unlock`, () => {
       const locked = makeState();
       locked.empires[0]!.gold = 1000;
-      const result = dispatch(locked, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind });
+      const result = dispatch(locked, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind });
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.reason).toBe('not_researched');
 
@@ -240,7 +240,7 @@ describe('PlaceBuilding field works', () => {
       unlocked.empires[0]!.gold = 1000;
       unlocked.empires[0]!.research.active = { nodeId, progress: 1, optionId: null };
       completeResearch(unlocked, 0);
-      const ok = dispatch(unlocked, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind });
+      const ok = dispatch(unlocked, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind });
       expect(ok.ok).toBe(true);
     });
   }
@@ -249,35 +249,35 @@ describe('PlaceBuilding field works', () => {
     const state = makeState();
     state.empires[0]!.gold = 1000;
     const cost = buildingCost(state, 0, 'trench');
-    for (let r = 1; r <= 4; r++) {
-      const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r }, kind: 'trench' });
+    for (let y = 1; y <= 4; y++) {
+      const result = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y }, kind: 'trench' });
       expect(result.ok).toBe(true);
     }
     expect(buildingCost(state, 0, 'trench')).toBe(cost);
-    const market = dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 2, r: 2 }, kind: 'market' });
+    const market = dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 2, y: 2 }, kind: 'market' });
     expect(market.ok).toBe(true);
   });
 });
 
 describe('Trenches', () => {
-  const trenchHex = { q: 4, r: 2 };
+  const trenchTile = { x: 4, y: 2 };
 
   function dug(state: GameState): Building {
     const trench = makeBuilding(state, 'trench');
-    setBuilding(state, gridAt(state.grid, trenchHex)!, trench);
+    setBuilding(state, gridAt(state.grid, trenchTile)!, trench);
     return trench;
   }
 
   const centre = (state: GameState) => ({
-    x: (trenchHex.q + 0.5) * state.config.map.hexSize,
-    y: (trenchHex.r + 0.5) * state.config.map.hexSize,
+    x: (trenchTile.x + 0.5) * state.config.map.tileSize,
+    y: (trenchTile.y + 0.5) * state.config.map.tileSize,
   });
 
   test('infantry ordered onto your trench hold inside it, up to its capacity', () => {
     const state = makeState();
     dug(state);
-    const infantry = spawnUnits(state, 0, { q: 2, r: 2 }, 6);
-    const [tank] = spawnUnits(state, 0, { q: 2, r: 3 }, 1, 'tank');
+    const infantry = spawnUnits(state, 0, { x: 2, y: 2 }, 6);
+    const [tank] = spawnUnits(state, 0, { x: 2, y: 3 }, 1, 'tank');
     const ids = [...infantry, tank!].map(unit => unit.id);
     const result = dispatch(state, {
       type: 'OrderUnits',
@@ -286,9 +286,9 @@ describe('Trenches', () => {
       order: { kind: 'move', mode: 'amove', ...centre(state), formation: 'wedge' },
     });
     expect(result.ok).toBe(true);
-    const size = state.config.map.hexSize;
+    const size = state.config.map.tileSize;
     const inside = state.units.filter(
-      unit => unit.mode === 'hold' && Math.floor(unit.tx / size) === trenchHex.q && Math.floor(unit.ty / size) === trenchHex.r,
+      unit => unit.mode === 'hold' && Math.floor(unit.tx / size) === trenchTile.x && Math.floor(unit.ty / size) === trenchTile.y,
     );
     expect(inside).toHaveLength(state.config.trench.capacity);
     expect(inside.every(unit => unit.kind === 'infantry')).toBe(true);
@@ -299,7 +299,7 @@ describe('Trenches', () => {
     const state = makeState();
     const trench = dug(state);
     trench.buildRemaining = 2;
-    const units = spawnUnits(state, 0, { q: 2, r: 2 }, 2);
+    const units = spawnUnits(state, 0, { x: 2, y: 2 }, 2);
     dispatch(state, {
       type: 'OrderUnits',
       empire: 0,
@@ -313,23 +313,23 @@ describe('Trenches', () => {
 describe('DemolishBuilding', () => {
   test('stamps demolishAt 10s ahead with no refund', () => {
     const state = makeState();
-    dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     const goldBefore = state.empires[0]!.gold;
-    const result = dispatch(state, { type: 'DemolishBuilding', empire: 0, hex: { q: 3, r: 2 } });
+    const result = dispatch(state, { type: 'DemolishBuilding', empire: 0, tile: { x: 3, y: 2 } });
     expect(result.ok).toBe(true);
-    const building = gridAt(state.grid, { q: 3, r: 2 })!.building!;
+    const building = gridAt(state.grid, { x: 3, y: 2 })!.building!;
     expect(building.demolishAt).toBeCloseTo(state.config.demolish.durationSeconds, 6);
     
     expect(state.empires[0]!.gold).toBe(goldBefore);
   });
 
-  test('rejects a hex with no building and a hex you do not own', () => {
+  test('rejects a tile with no building and a tile you do not own', () => {
     const state = makeState();
-    const empty = dispatch(state, { type: 'DemolishBuilding', empire: 0, hex: { q: 3, r: 2 } });
+    const empty = dispatch(state, { type: 'DemolishBuilding', empire: 0, tile: { x: 3, y: 2 } });
     expect(empty.ok).toBe(false);
     if (!empty.ok) expect(empty.reason).toBe('invalid_target');
 
-    const foreign = dispatch(state, { type: 'DemolishBuilding', empire: 0, hex: { q: 9, r: 0 } });
+    const foreign = dispatch(state, { type: 'DemolishBuilding', empire: 0, tile: { x: 9, y: 0 } });
     expect(foreign.ok).toBe(false);
   });
 });
@@ -339,64 +339,64 @@ describe('FireCannon', () => {
     const state = makeState();
     clearStaging(state);
     const edge = borderEdge(state, 0, 1);
-    const cannonHex = { q: edge.a.q - 1, r: edge.a.r };
-    setBuilding(state, gridAt(state.grid, cannonHex)!, makeBuilding(state, 'cannon'));
+    const cannonTile = { x: edge.a.x - 1, y: edge.a.y };
+    setBuilding(state, gridAt(state.grid, cannonTile)!, makeBuilding(state, 'cannon'));
     declareWar(state, 0, 1);
     const [enemy] = spawnUnits(state, 1, edge.b, 1);
     const before = enemy!.hp;
     const goldBefore = state.empires[0]!.gold;
 
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonHex, target: edge.b });
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonTile, target: edge.b });
     expect(result.ok).toBe(true);
     expect(state.empires[0]!.gold).toBe(goldBefore - state.config.cannon.cost);
-    expect(gridAt(state.grid, cannonHex)!.building!.cooldown).toBe(state.config.cannon.cooldown);
+    expect(gridAt(state.grid, cannonTile)!.building!.cooldown).toBe(state.config.cannon.cooldown);
     expect(enemy!.hp).toBe(before - state.config.cannon.damage);
   });
 
   test('rejects a target out of range', () => {
     const state = makeState();
-    const cannonHex = { q: 0, r: 0 };
-    setBuilding(state, gridAt(state.grid, cannonHex)!, makeBuilding(state, 'cannon'));
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonHex, target: { q: 9, r: 5 } });
+    const cannonTile = { x: 0, y: 0 };
+    setBuilding(state, gridAt(state.grid, cannonTile)!, makeBuilding(state, 'cannon'));
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonTile, target: { x: 9, y: 5 } });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('invalid_target');
   });
 
   test('rejects while reloading with cooldown', () => {
     const state = makeState();
-    const cannonHex = { q: 0, r: 0 };
-    setBuilding(state, gridAt(state.grid, cannonHex)!, makeBuilding(state, 'cannon'));
-    gridAt(state.grid, cannonHex)!.building!.cooldown = 5;
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonHex, target: { q: 1, r: 0 } });
+    const cannonTile = { x: 0, y: 0 };
+    setBuilding(state, gridAt(state.grid, cannonTile)!, makeBuilding(state, 'cannon'));
+    gridAt(state.grid, cannonTile)!.building!.cooldown = 5;
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonTile, target: { x: 1, y: 0 } });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('cooldown');
   });
 
   test('rejects without enough gold', () => {
     const state = makeState();
-    const cannonHex = { q: 0, r: 0 };
-    setBuilding(state, gridAt(state.grid, cannonHex)!, makeBuilding(state, 'cannon'));
+    const cannonTile = { x: 0, y: 0 };
+    setBuilding(state, gridAt(state.grid, cannonTile)!, makeBuilding(state, 'cannon'));
     state.empires[0]!.gold = 0;
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonHex, target: { q: 1, r: 0 } });
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonTile, target: { x: 1, y: 0 } });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('insufficient_gold');
   });
 
-  test('rejects a non-cannon source hex', () => {
+  test('rejects a non-cannon source tile', () => {
     const state = makeState();
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: { q: 0, r: 0 }, target: { q: 1, r: 0 } });
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: { x: 0, y: 0 }, target: { x: 1, y: 0 } });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('invalid_target');
   });
 
   test('converts forest/mountain to plain on impact', () => {
     const state = makeState();
-    const cannonHex = { q: 2, r: 2 };
-    setBuilding(state, gridAt(state.grid, cannonHex)!, makeBuilding(state, 'cannon'));
-    const target = { q: 3, r: 2 };
+    const cannonTile = { x: 2, y: 2 };
+    setBuilding(state, gridAt(state.grid, cannonTile)!, makeBuilding(state, 'cannon'));
+    const target = { x: 3, y: 2 };
     gridAt(state.grid, target)!.terrain = 'forest';
     state.empires[0]!.unlocks.push('building:cannon');
-    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonHex, target });
+    const result = dispatch(state, { type: 'FireCannon', empire: 0, from: cannonTile, target });
     expect(result.ok).toBe(true);
     expect(gridAt(state.grid, target)!.terrain).toBe('plain');
   });
@@ -523,11 +523,11 @@ describe('speed, pause and log helpers', () => {
     };
     
     emit({ type: 'SelectFaction', empire: 9, factionId: 'ironclad' });
-    emit({ type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'cannon' });
+    emit({ type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'cannon' });
     state.empires[0]!.science = 0;
     emit({ type: 'StartResearch', empire: 0, nodeId: 'drill' });
     state.empires[0]!.gold = 0;
-    emit({ type: 'PlaceBuilding', empire: 0, hex: { q: 3, r: 2 }, kind: 'market' });
+    emit({ type: 'PlaceBuilding', empire: 0, tile: { x: 3, y: 2 }, kind: 'market' });
     
     expect(reasons.size).toBeGreaterThan(0);
   });
@@ -542,9 +542,9 @@ describe('building cost at scale', () => {
     const owned = state.grid.cells.filter(cell => cell.owner === 0 && cell.building === null).slice(0, 2);
     for (const cell of owned) setBuilding(state, cell, createBuilding(state, 'market', 1, 0));
     const empire = state.empires[0]!;
-    empire.hexCount = 0;
+    empire.tileCount = 0;
     expect(buildingCost(state, 0, 'market')).toBeCloseTo(cost * (1 + 2 * buildingCostStep), 6);
-    empire.hexCount = tilesPerFreeBuilding * 5;
+    empire.tileCount = tilesPerFreeBuilding * 5;
     expect(buildingCost(state, 0, 'market')).toBeCloseTo(cost, 6);
   });
 });

@@ -1,7 +1,7 @@
 import type { GameState } from '../../game/state/state.types';
 import type { EmpireId } from '../../game/empire/empire.types';
 import type { Building } from '../../game/building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { gridAt, neighbors } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 export function buildingState(building: Building): string {
@@ -14,7 +14,7 @@ export function buildingState(building: Building): string {
   return parts.join(' · ');
 }
 
-export function ownNeighbourCount(state: GameState, hex: Axial, player: EmpireId): number {
-  return neighbors(hex).filter(candidate => gridAt(state.grid, candidate)?.owner === player).length;
+export function ownNeighbourCount(state: GameState, tile: TileCoord, player: EmpireId): number {
+  return neighbors(tile).filter(candidate => gridAt(state.grid, candidate)?.owner === player).length;
 }
 

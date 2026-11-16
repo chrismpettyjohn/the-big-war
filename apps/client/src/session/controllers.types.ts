@@ -3,13 +3,13 @@ import type { ShipId } from '../game/ship/ship.types';
 import type { UnitControls } from './unit-controls.types';
 import type { ClientStore } from '../game/store/store.types';
 import type { BuildingKind } from '../game/building/building.types';
-import type { Axial, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { Command, CommandError, CommandResult } from '../game/commands/commands.types';
+import type { TileCoord, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export type Tool =
   | { readonly kind: 'idle' }
   | { readonly kind: 'place'; readonly building: BuildingKind }
-  | { readonly kind: 'cannon'; readonly from: Axial };
+  | { readonly kind: 'cannon'; readonly from: TileCoord };
 
 export interface CommandNotice {
   readonly id: number;
@@ -17,20 +17,20 @@ export interface CommandNotice {
 }
 
 export interface Controllers {
-  readonly selectedHex: Accessor<Axial | null>;
-  readonly hoverHex: Accessor<Axial | null>;
+  readonly selectedTile: Accessor<TileCoord | null>;
+  readonly hoverTile: Accessor<TileCoord | null>;
   readonly tool: Accessor<Tool>;
   readonly notices: Accessor<readonly CommandNotice[]>;
   readonly selectedShip: Accessor<ShipId | null>;
   readonly units: UnitControls;
 
-  selectHex(hex: Axial | null): void;
+  selectTile(tile: TileCoord | null): void;
   selectShip(ship: ShipId | null): void;
-  setHover(hex: Axial | null): void;
+  setHover(tile: TileCoord | null): void;
   setTool(tool: Tool): void;
   cancelTool(): void;
 
-  hexAtScreen(at: Pixel): Axial | null;
+  tileAtScreen(at: Pixel): TileCoord | null;
 
   tap(at: Pixel, shift?: boolean): void;
 
@@ -52,9 +52,9 @@ export interface ControllerDeps {
   
   readonly viewport: () => Pixel;
   
-  readonly screenToHex: (at: Pixel) => Axial | null;
+  readonly screenToTile: (at: Pixel) => TileCoord | null;
 
-  readonly clientToHex: (at: Pixel) => Axial | null;
+  readonly clientToTile: (at: Pixel) => TileCoord | null;
 
   readonly screenToWorld: (at: Pixel) => Pixel;
 

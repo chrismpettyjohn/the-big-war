@@ -97,8 +97,8 @@ function territoryCentroids(state: GameState): ({ x: number; y: number } | null)
   for (const cell of state.grid.cells) {
     const sum = sums[cell.owner];
     if (!sum) continue;
-    sum.x += cell.q;
-    sum.y += cell.r;
+    sum.x += cell.x;
+    sum.y += cell.y;
     sum.n++;
   }
   return sums.map(sum => (sum.n > 0 ? { x: sum.x / sum.n, y: sum.y / sum.n } : null));

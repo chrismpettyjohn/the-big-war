@@ -1,4 +1,4 @@
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { GameState } from '../state/state.types';
 import type { EmpireId } from '../empire/empire.types';
 import { portWaterBody } from '../map/port-site.service';
@@ -8,34 +8,34 @@ import { findSeaRoute, seaIndex } from './sea-route.service';
 import { getRelation } from '../diplomacy/diplomacy.service';
 import type { CommandError } from '../commands/commands.types';
 import type { Building, BuildingId } from '../building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { CoastTile, LandingPlan, Ship, ShipId, ShipKind } from './ship.types';
 import { isClaimable, isPassable, isWater, tileScale } from '../map/terrain.service';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { distance, gridCoord, gridIndex, neighbors, gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 const HASH_SHIFT = 4;
 const HASH_ROW = 1 << 16;
 
-function hashKey(q: number, r: number): number {
-  return (q >> HASH_SHIFT) + (r >> HASH_SHIFT) * HASH_ROW;
+function hashKey(x: number, y: number): number {
+  return (x >> HASH_SHIFT) + (y >> HASH_SHIFT) * HASH_ROW;
 }
 
 export function rebuildShipHash(state: GameState): void {
   state.shipHash.clear();
   for (const ship of state.ships) {
-    const key = hashKey(ship.pos.q, ship.pos.r);
+    const key = hashKey(ship.pos.x, ship.pos.y);
     const bucket = state.shipHash.get(key);
     if (bucket) bucket.push(ship);
     else state.shipHash.set(key, [ship]);
   }
 }
 
-export function shipsNear(state: GameState, at: Axial, radius: number): Ship[] {
+export function shipsNear(state: GameState, at: TileCoord, radius: number): Ship[] {
   const found: Ship[] = [];
   const low = -radius;
-  for (let r = (at.r + low) >> HASH_SHIFT; r <= (at.r + radius) >> HASH_SHIFT; r++) {
-    for (let q = (at.q + low) >> HASH_SHIFT; q <= (at.q + radius) >> HASH_SHIFT; q++) {
-      for (const ship of state.shipHash.get(q + r * HASH_ROW) ?? []) {
+  for (let r = (at.y + low) >> HASH_SHIFT; r <= (at.y + radius) >> HASH_SHIFT; r++) {
+    for (let x = (at.x + low) >> HASH_SHIFT; x <= (at.x + radius) >> HASH_SHIFT; x++) {
+      for (const ship of state.shipHash.get(x + r * HASH_ROW) ?? []) {
         if (ship.hp > 0 && distance(ship.pos, at) <= radius) found.push(ship);
       }
     }
@@ -51,12 +51,12 @@ export function atWar(state: GameState, a: EmpireId, b: EmpireId): boolean {
   return a !== b && getRelation(state, a, b).status === 'war';
 }
 
-export function isFinishedPort(cell: HexCell): boolean {
+export function isFinishedPort(cell: Tile): boolean {
   const building = cell.building;
   return building?.kind === 'port' && building.buildRemaining <= 0 && building.demolishAt === null;
 }
 
-export function finishedPorts(state: GameState, empire: EmpireId): HexCell[] {
+export function finishedPorts(state: GameState, empire: EmpireId): Tile[] {
   return buildingCellsOf(state, empire).filter(isFinishedPort);
 }
 
@@ -74,7 +74,7 @@ export function boatsFrom(state: GameState, port: BuildingId, kind: ShipKind = '
   return count;
 }
 
-export function isBlockaded(state: GameState, port: HexCell): boolean {
+export function isBlockaded(state: GameState, port: Tile): boolean {
   let enemy = false;
   for (const ship of shipsNear(state, port, state.config.ship.blockadeRadius)) {
     if (ship.kind !== 'battleship') continue;
@@ -84,20 +84,20 @@ export function isBlockaded(state: GameState, port: HexCell): boolean {
   return enemy;
 }
 
-export function portDock(state: GameState, port: HexCell): number | null {
+export function portDock(state: GameState, port: Tile): number | null {
   const body = portWaterBody(state.grid, state.map, port);
   if (body < 0) return null;
-  for (const hex of neighbors(port)) {
-    const cell = gridAt(state.grid, hex);
+  for (const tile of neighbors(port)) {
+    const cell = gridAt(state.grid, tile);
     if (!cell || !isWater(cell.terrain)) continue;
-    const at = gridIndex(state.grid, hex.q, hex.r);
+    const at = gridIndex(state.grid, tile.x, tile.y);
     if (state.map.waterBody[at] === body) return at;
   }
   return null;
 }
 
-function beachChoice(state: GameState, focus: Axial, wanted: EmpireId, bodies: ReadonlySet<number>): CoastTile | null {
-  const landmass = state.map.landmass[gridIndex(state.grid, focus.q, focus.r)]!;
+function beachChoice(state: GameState, focus: TileCoord, wanted: EmpireId, bodies: ReadonlySet<number>): CoastTile | null {
+  const landmass = state.map.landmass[gridIndex(state.grid, focus.x, focus.y)]!;
   const coast = seaIndex(state.grid, state.map).coastByLandmass.get(landmass) ?? [];
   let best: CoastTile | null = null;
   let bestScore = Infinity;
@@ -117,12 +117,12 @@ function beachChoice(state: GameState, focus: Axial, wanted: EmpireId, bodies: R
 export function planLanding(
   state: GameState,
   empire: EmpireId,
-  focus: Axial,
+  focus: TileCoord,
   wanted: EmpireId,
   landmass?: number,
 ): LandingPlan | CommandError {
   const ports = finishedPorts(state, empire).filter(
-    port => landmass === undefined || state.map.landmass[gridIndex(state.grid, port.q, port.r)] === landmass,
+    port => landmass === undefined || state.map.landmass[gridIndex(state.grid, port.x, port.y)] === landmass,
   );
   if (ports.length === 0) return 'no_port';
   const bodies = new Set(ports.map(port => portWaterBody(state.grid, state.map, port)));
@@ -141,7 +141,7 @@ export function planLanding(
   const dock = portDock(state, port);
   const route = dock === null ? null : findSeaRoute(state.grid, state.map, dock, coast.water);
   if (dock === null || !route) return 'no_sea_route';
-  return { port: { q: port.q, r: port.r }, coast, route: [dock, ...route] };
+  return { port: { x: port.x, y: port.y }, coast, route: [dock, ...route] };
 }
 
 function spawnShip(state: GameState, kind: ShipKind, empire: EmpireId, port: Building, path: readonly number[]): Ship {
@@ -169,29 +169,29 @@ function spawnShip(state: GameState, kind: ShipKind, empire: EmpireId, port: Bui
   return ship;
 }
 
-export function launchTransport(state: GameState, empire: EmpireId, plan: LandingPlan, focus: Axial): Ship {
+export function launchTransport(state: GameState, empire: EmpireId, plan: LandingPlan, focus: TileCoord): Ship {
   const building = gridAt(state.grid, plan.port)!.building!;
   const ship = spawnShip(state, 'transport', empire, building, plan.route);
   ship.beach = gridCoord(state.grid, plan.coast.beach);
-  ship.focus = { q: focus.q, r: focus.r };
+  ship.focus = { x: focus.x, y: focus.y };
   return ship;
 }
 
-export function launchTrade(state: GameState, port: HexCell, destination: HexCell, path: readonly number[]): Ship {
+export function launchTrade(state: GameState, port: Tile, destination: Tile, path: readonly number[]): Ship {
   const ship = spawnShip(state, 'trade', port.owner, port.building!, path);
-  ship.destination = { q: destination.q, r: destination.r };
+  ship.destination = { x: destination.x, y: destination.y };
   return ship;
 }
 
-export function launchBattleship(state: GameState, port: HexCell): Ship | null {
+export function launchBattleship(state: GameState, port: Tile): Ship | null {
   const dock = portDock(state, port);
   return dock === null ? null : spawnShip(state, 'battleship', port.owner, port.building!, [dock]);
 }
 
-export function setShipCourse(state: GameState, ship: Ship, target: Axial): boolean {
+export function setShipCourse(state: GameState, ship: Ship, target: TileCoord): boolean {
   const from = ship.next ?? ship.pos;
-  const start = gridIndex(state.grid, from.q, from.r);
-  const route = findSeaRoute(state.grid, state.map, start, gridIndex(state.grid, target.q, target.r));
+  const start = gridIndex(state.grid, from.x, from.y);
+  const route = findSeaRoute(state.grid, state.map, start, gridIndex(state.grid, target.x, target.y));
   if (!route) return false;
   ship.path = ship.next ? [start, ...route] : route;
   ship.pathAt = 0;
@@ -209,7 +209,7 @@ export function damageShip(ship: Ship, damage: number): void {
   ship.cargo = [];
 }
 
-export function shellShips(state: GameState, shooter: EmpireId, at: Axial, radius: number, damage: number): number {
+export function shellShips(state: GameState, shooter: EmpireId, at: TileCoord, radius: number, damage: number): number {
   let hits = 0;
   for (const ship of shipsNear(state, at, radius)) {
     if (!atWar(state, shooter, ship.empire)) continue;
@@ -230,10 +230,10 @@ export function removeShipsOf(state: GameState, empire: EmpireId): void {
   rebuildShipHash(state);
 }
 
-export function isCoastal(state: GameState, cell: HexCell): boolean {
+export function isCoastal(state: GameState, cell: Tile): boolean {
   if (!isClaimable(cell.terrain)) return false;
-  return neighbors(cell).some(hex => {
-    const next = gridAt(state.grid, hex);
+  return neighbors(cell).some(tile => {
+    const next = gridAt(state.grid, tile);
     return !!next && isWater(next.terrain);
   });
 }

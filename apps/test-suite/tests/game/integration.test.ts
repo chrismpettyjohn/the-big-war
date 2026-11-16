@@ -4,12 +4,12 @@ import { describe, expect, test } from 'bun:test';
 import { createGameStore } from '@the-big-war/client/game/store/store.service';
 import { gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { createInitialState } from '@the-big-war/client/game/state/setup.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { DEFAULT_GAME_CONFIG } from '@the-big-war/client/game/config/config.constants';
 
-function ownedLand(state: ReturnType<typeof createInitialState>, owner: number): Axial | null {
+function ownedLand(state: ReturnType<typeof createInitialState>, owner: number): TileCoord | null {
   for (const cell of state.grid.cells) {
-    if (cell.owner === owner) return { q: cell.q, r: cell.r };
+    if (cell.owner === owner) return { x: cell.x, y: cell.y };
   }
   return null;
 }
@@ -23,9 +23,9 @@ describe('match integration', () => {
     expect(store.state.empires).toHaveLength(4);
     
     for (const empire of store.state.empires) {
-      expect(empire.hexCount).toBeGreaterThan(0);
+      expect(empire.tileCount).toBeGreaterThan(0);
     }
-    expect(store.state.landHexCount).toBeGreaterThan(0);
+    expect(store.state.landTileCount).toBeGreaterThan(0);
   });
 
   test('player can place a building and build a front against a neighbour', () => {
@@ -44,19 +44,19 @@ describe('match integration', () => {
       const result = store.dispatch({
         type: 'PlaceBuilding',
         empire: me,
-        hex: { q: empty.q, r: empty.r },
+        tile: { x: empty.x, y: empty.y },
         kind: 'market',
       });
       expect(result.ok).toBe(true);
     }
 
-    let target: Axial | null = null;
+    let target: TileCoord | null = null;
     for (const cell of store.state.grid.cells) {
       if (cell.owner < 0 || cell.owner === me) continue;
       for (const neighbour of store.state.grid.cells) {
-        if (gridAt(store.state.grid, { q: neighbour.q, r: neighbour.r })?.owner !== me) continue;
-        if (Math.abs(neighbour.q - cell.q) + Math.abs(neighbour.r - cell.r) === 1) {
-          target = { q: cell.q, r: cell.r };
+        if (gridAt(store.state.grid, { x: neighbour.x, y: neighbour.y })?.owner !== me) continue;
+        if (Math.abs(neighbour.x - cell.x) + Math.abs(neighbour.y - cell.y) === 1) {
+          target = { x: cell.x, y: cell.y };
           break;
         }
       }
@@ -99,7 +99,7 @@ describe('match integration', () => {
       for (let i = 0; i < 600; i++) store.step(1 / 60);
       return store.state.empires.map(empire => ({
         gold: Math.round(empire.gold),
-        hexCount: empire.hexCount,
+        tileCount: empire.tileCount,
       }));
     };
     expect(run()).toEqual(run());

@@ -1,5 +1,5 @@
+import type { Tile } from '../../map/map.types';
 import { TERRAINS } from '../../map/map.constants';
-import type { HexCell } from '../../map/map.types';
 import { orNaN, orNull, sameRow } from './codec.utility';
 import type { GameState } from '../../state/state.types';
 import { BUILDING_KINDS } from '../../building/building.constants';
@@ -51,10 +51,10 @@ function writeBuilding(out: Float64Array, at: number, building: Building): void 
   out[cursor++] = building.shellDamage;
   out[cursor++] = building.gatherers.length;
   for (const gatherer of building.gatherers) {
-    out[cursor++] = gatherer.pos.q;
-    out[cursor++] = gatherer.pos.r;
-    out[cursor++] = orNaN(gatherer.target?.q);
-    out[cursor++] = orNaN(gatherer.target?.r);
+    out[cursor++] = gatherer.pos.x;
+    out[cursor++] = gatherer.pos.y;
+    out[cursor++] = orNaN(gatherer.target?.x);
+    out[cursor++] = orNaN(gatherer.target?.y);
     out[cursor++] = GATHERER_PHASES.indexOf(gatherer.phase);
     out[cursor++] = gatherer.progress;
     out[cursor++] = gatherer.duration;
@@ -101,8 +101,8 @@ function readGatherers(gatherers: Float64Array, start: number, count: number): G
     const at = start + item * GATHERER_STRIDE;
     const targetQ = orNull(gatherers[at + 2]!);
     list.push({
-      pos: { q: gatherers[at]!, r: gatherers[at + 1]! },
-      target: targetQ === null ? null : { q: targetQ, r: gatherers[at + 3]! },
+      pos: { x: gatherers[at]!, y: gatherers[at + 1]! },
+      target: targetQ === null ? null : { x: targetQ, y: gatherers[at + 3]! },
       phase: GATHERER_PHASES[gatherers[at + 4]!]!,
       progress: gatherers[at + 5]!,
       duration: gatherers[at + 6]!,
@@ -135,7 +135,7 @@ export function applyBuildings(state: GameState, patch: BuildingsPatch, changes:
   let nextGatherer = 0;
   for (let row = 0; row < rows.length; row += BUILDING_STRIDE) {
     const at = rows[row]!;
-    const cell: HexCell = state.grid.cells[at]!;
+    const cell: Tile = state.grid.cells[at]!;
     const id = rows[row + 1]!;
     let building = cell.building;
     if (building?.id !== id) {

@@ -1,6 +1,6 @@
 import { BOT_TUNING } from './bot.constants';
+import type { Tile } from '../map/map.types';
 import type { Unit } from '../unit/unit.types';
-import type { HexCell } from '../map/map.types';
 import { UNIT_STATS } from '../unit/unit.constants';
 import { seaIndex } from '../ship/sea-route.service';
 import type { Empire } from '../empire/empire.types';
@@ -18,18 +18,18 @@ import { canAttack, getRelation } from '../diplomacy/diplomacy.service';
 import { buildingCellsOf, ownedCells } from '../map/world-index.service';
 import { isClaimable, isPassable, isWater } from '../map/terrain.service';
 import { clamp, clamp01 } from '@the-big-war/game-engine/math/math.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { atWar, boatsFrom, finishedPorts, hasPort, isBlockaded, isCoastal, portBoatLimit } from '../ship/ship.service';
 import { area, distance, gridAt, gridCoord, gridIndex, neighbors } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 const MAX_COAST_SAMPLES = 400;
 const GATHERER_SITE_RADIUS = 3;
 
-export function isFreeSite(cell: HexCell): boolean {
+export function isFreeSite(cell: Tile): boolean {
   return cell.building === null && cell.terrain === 'plain';
 }
 
-export function findSite(state: GameState, empireId: EmpireId, kind: BuildingKind): Axial | null {
+export function findSite(state: GameState, empireId: EmpireId, kind: BuildingKind): TileCoord | null {
   const spec = state.config.buildings[kind];
   if (!spec) return null;
   if (spec.requiresResearch !== null) {
@@ -47,7 +47,7 @@ export function findSite(state: GameState, empireId: EmpireId, kind: BuildingKin
       cell =>
         isPassable(cell.terrain) &&
         isPortSite(state.grid, state.map, cell) &&
-        (stranded === null || state.map.landmass[gridIndex(state.grid, cell.q, cell.r)] === stranded),
+        (stranded === null || state.map.landmass[gridIndex(state.grid, cell.x, cell.y)] === stranded),
     );
   }
   if (kind === 'fishery') return firstSite(state, empireId, cell => isFreeSite(cell) && isCoastal(state, cell));
@@ -55,24 +55,24 @@ export function findSite(state: GameState, empireId: EmpireId, kind: BuildingKin
   return firstSite(state, empireId, cell => isFreeSite(cell) && !(keepCoast && isPortSite(state.grid, state.map, cell)));
 }
 
-function firstSite(state: GameState, empireId: EmpireId, accept: (cell: HexCell) => boolean): Axial | null {
+function firstSite(state: GameState, empireId: EmpireId, accept: (cell: Tile) => boolean): TileCoord | null {
   const site = ownedCells(state, empireId).find(accept);
-  return site ? { q: site.q, r: site.r } : null;
+  return site ? { x: site.x, y: site.y } : null;
 }
 
-function gathererSite(state: GameState, empireId: EmpireId, terrain: HexCell['terrain']): Axial | null {
+function gathererSite(state: GameState, empireId: EmpireId, terrain: Tile['terrain']): TileCoord | null {
   for (const cell of ownedCells(state, empireId)) {
     if (cell.terrain !== terrain || cell.building !== null) continue;
-    for (const hex of area(cell, GATHERER_SITE_RADIUS)) {
-      const site = gridAt(state.grid, hex);
-      if (site && site.owner === empireId && isFreeSite(site)) return { q: site.q, r: site.r };
+    for (const tile of area(cell, GATHERER_SITE_RADIUS)) {
+      const site = gridAt(state.grid, tile);
+      if (site && site.owner === empireId && isFreeSite(site)) return { x: site.x, y: site.y };
     }
   }
   return null;
 }
 
-export function bordersForeignEmpire(state: GameState, empireId: EmpireId, hex: Axial): boolean {
-  for (const neighbour of neighbors(hex)) {
+export function bordersForeignEmpire(state: GameState, empireId: EmpireId, tile: TileCoord): boolean {
+  for (const neighbour of neighbors(tile)) {
     const owner = gridAt(state.grid, neighbour)?.owner;
     if (owner !== undefined && owner !== NEUTRAL_OWNER && owner !== empireId) return true;
   }
@@ -80,11 +80,11 @@ export function bordersForeignEmpire(state: GameState, empireId: EmpireId, hex: 
 }
 
 
-function borderTrenchSite(state: GameState, empireId: EmpireId): Axial | null {
+function borderTrenchSite(state: GameState, empireId: EmpireId): TileCoord | null {
   for (const cell of ownedCells(state, empireId)) {
     if (cell.building !== null || cell.terrain !== 'plain') continue;
-    const hex = { q: cell.q, r: cell.r };
-    if (bordersForeignEmpire(state, empireId, hex)) return hex;
+    const tile = { x: cell.x, y: cell.y };
+    if (bordersForeignEmpire(state, empireId, tile)) return tile;
   }
   return null;
 }
@@ -95,14 +95,14 @@ export function findCannonShot(state: GameState, empireId: EmpireId): CannonShot
   for (const cell of buildingCellsOf(state, empireId)) {
     if (cell.building?.kind !== 'cannon') continue;
     if (cell.building.cooldown > 0 || cell.building.buildRemaining > 0) continue;
-    const from = { q: cell.q, r: cell.r };
+    const from = { x: cell.x, y: cell.y };
     for (const neighbour of neighbors(from)) {
       for (let step = 1; step <= range; step++) {
-        const probe = { q: from.q + (neighbour.q - from.q) * step, r: from.r + (neighbour.r - from.r) * step };
+        const probe = { x: from.x + (neighbour.x - from.x) * step, y: from.y + (neighbour.y - from.y) * step };
         const target = gridAt(state.grid, probe);
         if (!target) continue;
         if (distance(from, probe) > range) continue;
-        if (target.owner !== empireId && target.owner !== NEUTRAL_OWNER) return { from, target: { q: probe.q, r: probe.r } };
+        if (target.owner !== empireId && target.owner !== NEUTRAL_OWNER) return { from, target: { x: probe.x, y: probe.y } };
       }
     }
   }
@@ -117,7 +117,7 @@ export function effectiveAggression(bot: Bot, state: GameState): number {
 export function borderingEmpires(state: GameState, empireId: EmpireId): Set<EmpireId> {
   const found = new Set<EmpireId>();
   for (const cell of ownedCells(state, empireId)) {
-    for (const neighbour of neighbors({ q: cell.q, r: cell.r })) {
+    for (const neighbour of neighbors({ x: cell.x, y: cell.y })) {
       const owner = gridAt(state.grid, neighbour)?.owner;
       if (owner !== undefined && owner >= 0 && owner !== empireId) found.add(owner);
     }
@@ -128,9 +128,9 @@ export function borderingEmpires(state: GameState, empireId: EmpireId): Set<Empi
 function touchedWaters(state: GameState, empireId: EmpireId): Set<number> {
   const waters = new Set<number>();
   for (const cell of ownedCells(state, empireId)) {
-    for (const hex of neighbors(cell)) {
-      const next = gridAt(state.grid, hex);
-      if (next && isWater(next.terrain)) waters.add(state.map.waterBody[gridIndex(state.grid, hex.q, hex.r)]!);
+    for (const tile of neighbors(cell)) {
+      const next = gridAt(state.grid, tile);
+      if (next && isWater(next.terrain)) waters.add(state.map.waterBody[gridIndex(state.grid, tile.x, tile.y)]!);
     }
   }
   return waters;
@@ -138,9 +138,9 @@ function touchedWaters(state: GameState, empireId: EmpireId): Set<number> {
 
 function touchesAnyWater(state: GameState, empireId: EmpireId, waters: ReadonlySet<number>): boolean {
   for (const cell of ownedCells(state, empireId)) {
-    for (const hex of neighbors(cell)) {
-      const next = gridAt(state.grid, hex);
-      if (next && isWater(next.terrain) && waters.has(state.map.waterBody[gridIndex(state.grid, hex.q, hex.r)]!)) return true;
+    for (const tile of neighbors(cell)) {
+      const next = gridAt(state.grid, tile);
+      if (next && isWater(next.terrain) && waters.has(state.map.waterBody[gridIndex(state.grid, tile.x, tile.y)]!)) return true;
     }
   }
   return false;
@@ -159,7 +159,7 @@ export function reachableEmpires(state: GameState, empireId: EmpireId): Set<Empi
 
 function landmassesOf(state: GameState, empireId: EmpireId): Set<number> {
   const masses = new Set<number>();
-  for (const cell of ownedCells(state, empireId)) masses.add(state.map.landmass[gridIndex(state.grid, cell.q, cell.r)]!);
+  for (const cell of ownedCells(state, empireId)) masses.add(state.map.landmass[gridIndex(state.grid, cell.x, cell.y)]!);
   return masses;
 }
 
@@ -177,14 +177,14 @@ export function strandedLandmass(state: GameState, empireId: EmpireId): number |
   const ported = new Set(
     buildingCellsOf(state, empireId)
       .filter(cell => cell.building?.kind === 'port')
-      .map(cell => state.map.landmass[gridIndex(state.grid, cell.q, cell.r)]!),
+      .map(cell => state.map.landmass[gridIndex(state.grid, cell.x, cell.y)]!),
   );
   const owned = landmassesOf(state, empireId);
   for (const unit of state.units) {
     if (unit.empire !== empireId) continue;
     const cell = cellAtPixel(state, unit.x, unit.y);
     if (!cell) continue;
-    const mass = state.map.landmass[gridIndex(state.grid, cell.q, cell.r)]!;
+    const mass = state.map.landmass[gridIndex(state.grid, cell.x, cell.y)]!;
     if (mass >= 0 && !ported.has(mass) && owned.has(mass) && hasOwnPortSite(state, empireId, mass)) return mass;
   }
   return null;
@@ -192,7 +192,7 @@ export function strandedLandmass(state: GameState, empireId: EmpireId): number |
 
 function hasOwnPortSite(state: GameState, empireId: EmpireId, mass: number): boolean {
   return ownedCells(state, empireId).some(
-    cell => isPassable(cell.terrain) && isPortSite(state.grid, state.map, cell) && state.map.landmass[gridIndex(state.grid, cell.q, cell.r)] === mass,
+    cell => isPassable(cell.terrain) && isPortSite(state.grid, state.map, cell) && state.map.landmass[gridIndex(state.grid, cell.x, cell.y)] === mass,
   );
 }
 
@@ -210,15 +210,15 @@ export function hasFreeBoat(state: GameState, empireId: EmpireId): boolean {
   );
 }
 
-export function overseasTarget(state: GameState, empireId: EmpireId, skip: (hex: Axial) => boolean = () => false): Axial | null {
+export function overseasTarget(state: GameState, empireId: EmpireId, skip: (tile: TileCoord) => boolean = () => false): TileCoord | null {
   const ports = finishedPorts(state, empireId);
   const home = ports[0];
   if (!home) return null;
   const neutralAllowed = !state.empires[empireId]?.neutralState;
   const index = seaIndex(state.grid, state.map);
-  let best: Axial | null = null;
+  let best: TileCoord | null = null;
   let bestScore = Infinity;
-  let hostile: Axial | null = null;
+  let hostile: TileCoord | null = null;
   let hostileScore = Infinity;
   for (const body of new Set(ports.map(port => portWaterBody(state.grid, state.map, port)))) {
     const coast = index.coastByBody.get(body) ?? [];
@@ -231,20 +231,20 @@ export function overseasTarget(state: GameState, empireId: EmpireId, skip: (hex:
       const score = distance(home, cell);
       if (cell.owner !== NEUTRAL_OWNER) {
         if (score < hostileScore) {
-          hostile = { q: cell.q, r: cell.r };
+          hostile = { x: cell.x, y: cell.y };
           hostileScore = score;
         }
         continue;
       }
       if (score >= bestScore) continue;
-      best = { q: cell.q, r: cell.r };
+      best = { x: cell.x, y: cell.y };
       bestScore = score;
     }
   }
   return best ?? hostile;
 }
 
-export function hostileWaters(state: GameState, empireId: EmpireId, body: number): Axial | null {
+export function hostileWaters(state: GameState, empireId: EmpireId, body: number): TileCoord | null {
   const coast = seaIndex(state.grid, state.map).coastByBody.get(body) ?? [];
   const stride = Math.max(1, Math.floor(coast.length / MAX_COAST_SAMPLES));
   for (let at = 0; at < coast.length; at += stride) {
@@ -259,13 +259,13 @@ export function hostileEdges(state: GameState, empireId: EmpireId): HostileEdge[
   const edges: HostileEdge[] = [];
   const neutralState = state.empires[empireId]?.neutralState ?? false;
   for (const cell of ownedCells(state, empireId)) {
-    for (const neighbour of neighbors({ q: cell.q, r: cell.r })) {
+    for (const neighbour of neighbors({ x: cell.x, y: cell.y })) {
       const other = gridAt(state.grid, neighbour);
       if (!other || other.owner === empireId || !isClaimable(other.terrain)) continue;
       if (neutralState && other.owner < 0) continue;
       if (other.owner >= 0 && getRelation(state, empireId, other.owner).status !== 'war') continue;
       if (!canAttack(state, empireId, other.owner).allowed) continue;
-      edges.push({ from: { q: cell.q, r: cell.r }, target: { q: other.q, r: other.r }, defender: other.owner });
+      edges.push({ from: { x: cell.x, y: cell.y }, target: { x: other.x, y: other.y }, defender: other.owner });
     }
   }
   return edges;
@@ -321,14 +321,14 @@ export function hostileUnitsNear(state: GameState, empireId: EmpireId, x: number
 export function intruders(state: GameState, empireId: EmpireId): Unit[] {
   const watched = new Set<number>();
   for (const cell of buildingCellsOf(state, empireId)) {
-    for (const hex of area(cell, BOT_TUNING.threatRadiusHexes)) {
-      if (gridAt(state.grid, hex)) watched.add(gridIndex(state.grid, hex.q, hex.r));
+    for (const tile of area(cell, BOT_TUNING.threatRadiusTiles)) {
+      if (gridAt(state.grid, tile)) watched.add(gridIndex(state.grid, tile.x, tile.y));
     }
   }
   return state.units.filter(unit => {
     if (unit.empire === empireId) return false;
     const cell = cellAtPixel(state, unit.x, unit.y);
-    if (!cell || (cell.owner !== empireId && !watched.has(gridIndex(state.grid, cell.q, cell.r)))) return false;
+    if (!cell || (cell.owner !== empireId && !watched.has(gridIndex(state.grid, cell.x, cell.y)))) return false;
     return hostileUnits(state, empireId, unit.empire);
   });
 }
@@ -352,7 +352,7 @@ export function producersBusy(state: GameState, empireId: EmpireId): boolean {
     if (!building || building.buildRemaining > 0) continue;
     if (building.kind !== 'barracks' && building.kind !== 'factory') continue;
     producers += 1;
-    const at = gridIndex(state.grid, cell.q, cell.r);
+    const at = gridIndex(state.grid, cell.x, cell.y);
     const line = state.production.find(item => item.at === at && item.building === building.id);
     if ((line?.queue.length ?? 0) < BOT_TUNING.queueDepth) return false;
   }

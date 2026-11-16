@@ -1,6 +1,6 @@
 import { testEmpire } from '../support/fixture';
 import { describe, expect, test } from 'bun:test';
-import type { HexCell } from '@the-big-war/client/game/map/map.types';
+import type { Tile } from '@the-big-war/client/game/map/map.types';
 import type { UnitKind } from '@the-big-war/client/game/unit/unit.types';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
 import { dispatch } from '@the-big-war/client/game/commands/commands.service';
@@ -17,12 +17,12 @@ import { createUnit, formationSlot, orderGroup, populationCap, weaponDamage } fr
 
 const WIDTH = 30;
 const HEIGHT = 12;
-const SIZE = DEFAULT_GAME_CONFIG.map.hexSize;
+const SIZE = DEFAULT_GAME_CONFIG.map.tileSize;
 
 function fieldState(): GameState {
-  const grid = makeGrid<HexCell>(WIDTH, HEIGHT, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid = makeGrid<Tile>(WIDTH, HEIGHT, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: 'plain',
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
@@ -30,16 +30,16 @@ function fieldState(): GameState {
   }));
   const config = { ...DEFAULT_GAME_CONFIG, map: { ...DEFAULT_GAME_CONFIG.map, width: WIDTH, height: HEIGHT } };
   const state = createBaseState(config, grid, [testEmpire({ id: 0 }), testEmpire({ id: 1 })]);
-  for (const cell of grid.cells) setOwner(state, cell, cell.q < WIDTH / 2 ? 0 : 1);
+  for (const cell of grid.cells) setOwner(state, cell, cell.x < WIDTH / 2 ? 0 : 1);
   return state;
 }
 
-function producer(state: GameState, q: number, r: number, kind: 'barracks' | 'factory'): void {
-  setBuilding(state, gridAt(state.grid, { q, r })!, createBuilding(state, kind, 1, 0));
+function producer(state: GameState, x: number, y: number, kind: 'barracks' | 'factory'): void {
+  setBuilding(state, gridAt(state.grid, { x, y })!, createBuilding(state, kind, 1, 0));
 }
 
-function spawn(state: GameState, kind: UnitKind, empire: number, q: number, r: number) {
-  const unit = createUnit(state, kind, empire, (q + 0.5) * SIZE, (r + 0.5) * SIZE);
+function spawn(state: GameState, kind: UnitKind, empire: number, x: number, y: number) {
+  const unit = createUnit(state, kind, empire, (x + 0.5) * SIZE, (y + 0.5) * SIZE);
   state.units.push(unit);
   return unit;
 }
@@ -54,10 +54,10 @@ describe('unit production', () => {
     producer(state, 2, 2, 'barracks');
     producer(state, 4, 2, 'factory');
     const gold = state.empires[0]!.gold;
-    expect(dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 2, r: 2 }, kind: 'sniper' }).ok).toBe(true);
-    expect(dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 4, r: 2 }, kind: 'tank' }).ok).toBe(true);
-    expect(dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 2, r: 2 }, kind: 'tank' }).ok).toBe(false);
-    expect(dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 4, r: 2 }, kind: 'infantry' }).ok).toBe(false);
+    expect(dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 2, y: 2 }, kind: 'sniper' }).ok).toBe(true);
+    expect(dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 4, y: 2 }, kind: 'tank' }).ok).toBe(true);
+    expect(dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 2, y: 2 }, kind: 'tank' }).ok).toBe(false);
+    expect(dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 4, y: 2 }, kind: 'infantry' }).ok).toBe(false);
     expect(state.empires[0]!.gold).toBe(gold - UNIT_STATS.sniper.gold - UNIT_STATS.tank.gold);
     run(state, UNIT_STATS.tank.trainSeconds + 0.5);
     expect(state.units.map(unit => unit.kind).sort()).toEqual(['sniper', 'tank']);
@@ -67,8 +67,8 @@ describe('unit production', () => {
     const state = fieldState();
     producer(state, 2, 2, 'barracks');
     const gold = state.empires[0]!.gold;
-    dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 2, r: 2 }, kind: 'mg' });
-    expect(dispatch(state, { type: 'CancelUnit', empire: 0, hex: { q: 2, r: 2 } }).ok).toBe(true);
+    dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 2, y: 2 }, kind: 'mg' });
+    expect(dispatch(state, { type: 'CancelUnit', empire: 0, tile: { x: 2, y: 2 } }).ok).toBe(true);
     expect(state.empires[0]!.gold).toBe(gold);
   });
 
@@ -81,7 +81,7 @@ describe('unit production', () => {
     state.empires[0]!.gold = 1e6;
     let refused = false;
     for (let i = 0; i < 40 && !refused; i++) {
-      const result = dispatch(state, { type: 'TrainUnit', empire: 0, hex: { q: 4, r: 2 }, kind: 'tank' });
+      const result = dispatch(state, { type: 'TrainUnit', empire: 0, tile: { x: 4, y: 2 }, kind: 'tank' });
       refused = !result.ok;
     }
     expect(refused).toBe(true);
@@ -91,7 +91,7 @@ describe('unit production', () => {
     const state = fieldState();
     const base = populationCap(state, 0);
     const city = createBuilding(state, 'city', 2, 0);
-    setBuilding(state, gridAt(state.grid, { q: 3, r: 3 })!, city);
+    setBuilding(state, gridAt(state.grid, { x: 3, y: 3 })!, city);
     expect(populationCap(state, 0)).toBe(base + 2 * UNIT_TUNING.populationPerCityLevel);
   });
 });
@@ -128,7 +128,7 @@ describe('unit combat', () => {
     declareWar(state, 0, 1);
     const unit = spawn(state, 'assault', 0, 20, 4);
     run(state, 4);
-    expect(gridAt(state.grid, { q: 20, r: 4 })!.owner).toBe(0);
+    expect(gridAt(state.grid, { x: 20, y: 4 })!.owner).toBe(0);
     expect(unit.capture).toBeLessThan(1);
   });
 
@@ -139,9 +139,9 @@ describe('unit combat', () => {
     dispatch(state, { type: 'OrderUnits', empire: 0, units: [unit.id], order: { kind: 'move', mode: 'amove', x: 25.5 * SIZE, y: 4.5 * SIZE, formation: 'wedge' } });
     run(state, 2);
     expect(Math.floor(unit.x / SIZE)).toBe(15);
-    expect(gridAt(state.grid, { q: 15, r: 4 })!.owner).toBe(1);
+    expect(gridAt(state.grid, { x: 15, y: 4 })!.owner).toBe(1);
     run(state, UNIT_TUNING.captureSeconds + 1);
-    expect(gridAt(state.grid, { q: 15, r: 4 })!.owner).toBe(0);
+    expect(gridAt(state.grid, { x: 15, y: 4 })!.owner).toBe(0);
     expect(Math.floor(unit.x / SIZE)).toBeLessThanOrEqual(16);
   });
 
@@ -151,10 +151,10 @@ describe('unit combat', () => {
     for (let i = 0; i < 4; i++) spawn(state, 'infantry', 0, 15, 2);
     spawn(state, 'infantry', 0, 15, 8);
     run(state, UNIT_TUNING.captureSeconds / 2 + 0.2);
-    expect(gridAt(state.grid, { q: 15, r: 2 })!.owner).toBe(0);
-    expect(gridAt(state.grid, { q: 15, r: 8 })!.owner).toBe(1);
+    expect(gridAt(state.grid, { x: 15, y: 2 })!.owner).toBe(0);
+    expect(gridAt(state.grid, { x: 15, y: 8 })!.owner).toBe(1);
 
-    const city = gridAt(state.grid, { q: 15, r: 5 })!;
+    const city = gridAt(state.grid, { x: 15, y: 5 })!;
     setBuilding(state, city, createBuilding(state, 'city', 1, 0));
     spawn(state, 'infantry', 0, 15, 5);
     run(state, UNIT_TUNING.captureSeconds + 0.5);
@@ -184,7 +184,7 @@ describe('unit orders', () => {
 
   test('units cannot walk into water', () => {
     const state = fieldState();
-    for (const cell of state.grid.cells) if (cell.q === 6) cell.terrain = 'water';
+    for (const cell of state.grid.cells) if (cell.x === 6) cell.terrain = 'water';
     const unit = spawn(state, 'infantry', 0, 3, 3);
     dispatch(state, { type: 'OrderUnits', empire: 0, units: [unit.id], order: { kind: 'move', mode: 'amove', x: 10 * SIZE, y: 3.5 * SIZE, formation: 'wedge' } });
     run(state, 15);
@@ -193,8 +193,8 @@ describe('unit orders', () => {
 
   test('units walk around a lake to reach the far shore', () => {
     const state = fieldState();
-    for (const cell of state.grid.cells) if (cell.q === 8 && cell.r < HEIGHT - 2) cell.terrain = 'water';
-    for (const cell of state.grid.cells) if (cell.q >= 5 && cell.q <= 11 && cell.r === 4) cell.terrain = 'mountain';
+    for (const cell of state.grid.cells) if (cell.x === 8 && cell.y < HEIGHT - 2) cell.terrain = 'water';
+    for (const cell of state.grid.cells) if (cell.x >= 5 && cell.x <= 11 && cell.y === 4) cell.terrain = 'mountain';
     const unit = spawn(state, 'infantry', 0, 3, 2);
     const goal = { x: 13.5 * SIZE, y: 2.5 * SIZE };
     dispatch(state, { type: 'OrderUnits', empire: 0, units: [unit.id], order: { kind: 'move', mode: 'amove', ...goal, formation: 'wedge' } });

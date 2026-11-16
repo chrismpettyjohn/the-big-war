@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnUnits, testEmpire } from '../support/fixture';
+import type { Tile } from '@the-big-war/client/game/map/map.types';
 import type { Ship } from '@the-big-war/client/game/ship/ship.types';
-import type { HexCell } from '@the-big-war/client/game/map/map.types';
 import { isWater } from '@the-big-war/client/game/map/terrain.service';
 import { aStar } from '@the-big-war/game-engine/pathfinding/a-star.service';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
@@ -28,10 +28,10 @@ const WEST_COAST = 6;
 const EAST_COAST = 23;
 
 function seaState(): GameState {
-  const grid = makeGrid<HexCell>(WIDTH, HEIGHT, hex => ({
-    q: hex.q,
-    r: hex.r,
-    terrain: hex.q > WEST_COAST && hex.q < EAST_COAST ? 'water' : 'plain',
+  const grid = makeGrid<Tile>(WIDTH, HEIGHT, tile => ({
+    x: tile.x,
+    y: tile.y,
+    terrain: tile.x > WEST_COAST && tile.x < EAST_COAST ? 'water' : 'plain',
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
     building: null,
@@ -42,14 +42,14 @@ function seaState(): GameState {
     victory: { dominationShare: 2 },
   };
   const state = createBaseState(config, grid, [testEmpire({ id: 0 }), testEmpire({ id: 1 })]);
-  for (const cell of grid.cells) if (cell.q <= WEST_COAST) setOwner(state, cell, 0);
-  for (const cell of grid.cells) if (cell.q >= EAST_COAST + 4) setOwner(state, cell, 1);
-  for (const empire of state.empires) empire.hexCount = grid.cells.filter(cell => cell.owner === empire.id).length;
+  for (const cell of grid.cells) if (cell.x <= WEST_COAST) setOwner(state, cell, 0);
+  for (const cell of grid.cells) if (cell.x >= EAST_COAST + 4) setOwner(state, cell, 1);
+  for (const empire of state.empires) empire.tileCount = grid.cells.filter(cell => cell.owner === empire.id).length;
   return state;
 }
 
-function port(state: GameState, q: number, r: number): HexCell {
-  const cell = gridAt(state.grid, { q, r })!;
+function port(state: GameState, x: number, y: number): Tile {
+  const cell = gridAt(state.grid, { x, y })!;
   setBuilding(state, cell, createBuilding(state, 'port', 1, 0));
   return cell;
 }
@@ -58,14 +58,14 @@ function run(state: GameState, seconds: number): void {
   for (let i = 0; i < seconds / FIXED_DT; i++) step(state, FIXED_DT);
 }
 
-function battleship(state: GameState, empire: number, q: number, r: number): Ship {
+function battleship(state: GameState, empire: number, x: number, y: number): Ship {
   const ship: Ship = {
     id: state.nextShipId++,
     kind: 'battleship',
     empire,
     homePort: -1,
     hp: state.config.ship.battleship.hp,
-    pos: { q, r },
+    pos: { x, y },
     next: null,
     progress: 0,
     path: [],
@@ -83,11 +83,11 @@ function battleship(state: GameState, empire: number, q: number, r: number): Shi
 }
 
 const send = (state: GameState) => {
-  const size = state.config.map.hexSize;
+  const size = state.config.map.tileSize;
   return dispatch(state, {
     type: 'OrderUnits',
     empire: 0,
-    units: spawnUnits(state, 0, { q: 2, r: 5 }, 2).map(unit => unit.id),
+    units: spawnUnits(state, 0, { x: 2, y: 5 }, 2).map(unit => unit.id),
     order: { kind: 'move', mode: 'amove', x: 26.5 * size, y: 5.5 * size, formation: 'wedge' },
   });
 };
@@ -97,15 +97,15 @@ const LAND_UNIT_COMMANDS: ReadonlySet<string> = new Set(['TrainUnit', 'OrderUnit
 describe('ports', () => {
   test('port needs a coast and no research', () => {
     const state = seaState();
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 2, r: 2 }, kind: 'port' }).ok).toBe(false);
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: WEST_COAST, r: 2 }, kind: 'port' }).ok).toBe(true);
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 2, y: 2 }, kind: 'port' }).ok).toBe(false);
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: WEST_COAST, y: 2 }, kind: 'port' }).ok).toBe(true);
     expect(state.config.buildings.port.requiresResearch).toBeNull();
   });
 
   test('fishery is coast only and pays', () => {
     const state = seaState();
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: 2, r: 2 }, kind: 'fishery' }).ok).toBe(false);
-    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, hex: { q: WEST_COAST, r: 2 }, kind: 'fishery' }).ok).toBe(true);
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: 2, y: 2 }, kind: 'fishery' }).ok).toBe(false);
+    expect(dispatch(state, { type: 'PlaceBuilding', empire: 0, tile: { x: WEST_COAST, y: 2 }, kind: 'fishery' }).ok).toBe(true);
     const before = state.empires[0]!.gold;
     run(state, state.config.buildings.fishery.buildSeconds + 5);
     expect(state.empires[0]!.gold).toBeGreaterThan(before);
@@ -141,9 +141,9 @@ describe('transports', () => {
     const state = seaState();
     port(state, WEST_COAST, 5);
     for (let boat = 0; boat < state.config.ship.boatsPerPort; boat++) {
-      const plan = planLanding(state, 0, { q: 26, r: 5 }, NEUTRAL_OWNER);
+      const plan = planLanding(state, 0, { x: 26, y: 5 }, NEUTRAL_OWNER);
       if (typeof plan === 'string') throw new Error(plan);
-      launchTransport(state, 0, plan, { q: 26, r: 5 });
+      launchTransport(state, 0, plan, { x: 26, y: 5 });
     }
     const result = send(state);
     expect(result.ok).toBe(false);
@@ -153,9 +153,9 @@ describe('transports', () => {
   test('a selection spread over two islands embarks only the units cut off by sea', () => {
     const state = seaState();
     const dock = port(state, WEST_COAST, 5);
-    const size = state.config.map.hexSize;
-    const west = spawnUnits(state, 0, { q: 2, r: 5 }, 2);
-    const east = spawnUnits(state, 0, { q: 25, r: 5 }, 2);
+    const size = state.config.map.tileSize;
+    const west = spawnUnits(state, 0, { x: 2, y: 5 }, 2);
+    const east = spawnUnits(state, 0, { x: 25, y: 5 }, 2);
     const result = dispatch(state, {
       type: 'OrderUnits',
       empire: 0,
@@ -164,8 +164,8 @@ describe('transports', () => {
     });
     expect(result.ok).toBe(true);
     for (const unit of west) {
-      expect(unit.boarding?.port).toEqual({ q: dock.q, r: dock.r });
-      expect(unit.tx).toBe((dock.q + 0.5) * size);
+      expect(unit.boarding?.port).toEqual({ x: dock.x, y: dock.y });
+      expect(unit.tx).toBe((dock.x + 0.5) * size);
     }
     for (const unit of east) {
       expect(unit.boarding).toBeNull();
@@ -176,8 +176,8 @@ describe('transports', () => {
   test('a boarding party launches without a straggler that cannot reach the dock', () => {
     const state = seaState();
     const dock = port(state, WEST_COAST, 5);
-    const size = state.config.map.hexSize;
-    const party = spawnUnits(state, 0, { q: 2, r: 5 }, 4);
+    const size = state.config.map.tileSize;
+    const party = spawnUnits(state, 0, { x: 2, y: 5 }, 4);
     const result = dispatch(state, {
       type: 'OrderUnits',
       empire: 0,
@@ -187,8 +187,8 @@ describe('transports', () => {
     expect(result.ok).toBe(true);
     const [straggler, ...rest] = party;
     for (const unit of rest) {
-      unit.x = (dock.q + 0.5) * size;
-      unit.y = (dock.r + 0.5) * size;
+      unit.x = (dock.x + 0.5) * size;
+      unit.y = (dock.y + 0.5) * size;
     }
     straggler!.x = 0.5 * size;
     straggler!.y = 0.5 * size;
@@ -201,21 +201,21 @@ describe('transports', () => {
 
 
 describe('units at sea', () => {
-  const pixel = (state: GameState, q: number, r: number) => ({
-    x: (q + 0.5) * state.config.map.hexSize,
-    y: (r + 0.5) * state.config.map.hexSize,
+  const pixel = (state: GameState, x: number, y: number) => ({
+    x: (x + 0.5) * state.config.map.tileSize,
+    y: (y + 0.5) * state.config.map.tileSize,
   });
-  const sail = (state: GameState, ids: readonly number[], q: number, r: number) =>
+  const sail = (state: GameState, ids: readonly number[], x: number, y: number) =>
     dispatch(state, {
       type: 'OrderUnits',
       empire: 0,
       units: ids,
-      order: { kind: 'move', mode: 'amove', ...pixel(state, q, r), formation: 'wedge' },
+      order: { kind: 'move', mode: 'amove', ...pixel(state, x, y), formation: 'wedge' },
     });
 
   test('an overseas order needs a port on their island', () => {
     const state = seaState();
-    const units = spawnUnits(state, 0, { q: 2, r: 5 }, 3);
+    const units = spawnUnits(state, 0, { x: 2, y: 5 }, 3);
     const result = sail(state, units.map(unit => unit.id), 26, 5);
     expect(!result.ok && result.reason).toBe('no_port');
     expect(units.every(unit => unit.boarding === null)).toBe(true);
@@ -224,7 +224,7 @@ describe('units at sea', () => {
   test('units walk to the port, sail over and capture the far shore', () => {
     const state = seaState();
     port(state, WEST_COAST, 5);
-    const units = spawnUnits(state, 0, { q: 2, r: 5 }, 3);
+    const units = spawnUnits(state, 0, { x: 2, y: 5 }, 3);
     expect(sail(state, units.map(unit => unit.id), 25, 5).ok).toBe(true);
     expect(units.every(unit => unit.boarding !== null)).toBe(true);
 
@@ -236,13 +236,13 @@ describe('units at sea', () => {
     for (let i = 0; i < 6000 && state.ships.length > 0; i++) step(state, FIXED_DT);
     expect(state.units).toHaveLength(3);
     run(state, 20);
-    expect(state.grid.cells.some(cell => cell.q >= EAST_COAST && cell.owner === 0)).toBe(true);
+    expect(state.grid.cells.some(cell => cell.x >= EAST_COAST && cell.owner === 0)).toBe(true);
   });
 
   test('a new order before boarding cancels the voyage', () => {
     const state = seaState();
     port(state, WEST_COAST, 5);
-    const units = spawnUnits(state, 0, { q: 2, r: 5 }, 2);
+    const units = spawnUnits(state, 0, { x: 2, y: 5 }, 2);
     const ids = units.map(unit => unit.id);
     sail(state, ids, 25, 5);
     dispatch(state, { type: 'OrderUnits', empire: 0, units: ids, order: { kind: 'hold' } });
@@ -254,7 +254,7 @@ describe('units at sea', () => {
   test('a sunk transport takes its units down with it', () => {
     const state = seaState();
     port(state, WEST_COAST, 5);
-    const units = spawnUnits(state, 0, { q: WEST_COAST, r: 5 }, 2);
+    const units = spawnUnits(state, 0, { x: WEST_COAST, y: 5 }, 2);
     sail(state, units.map(unit => unit.id), 25, 5);
     for (let i = 0; i < 600 && state.ships.length === 0; i++) step(state, FIXED_DT);
     damageShip(state.ships[0]!, state.ships[0]!.hp);
@@ -268,20 +268,20 @@ describe('units at sea', () => {
 describe('battleships', () => {
   test('gated by research, built at a port, moved by order', () => {
     const state = seaState();
-    const hex = { q: WEST_COAST, r: 5 };
-    port(state, hex.q, hex.r);
-    expect(dispatch(state, { type: 'BuildShip', empire: 0, hex }).ok).toBe(false);
+    const tile = { x: WEST_COAST, y: 5 };
+    port(state, tile.x, tile.y);
+    expect(dispatch(state, { type: 'BuildShip', empire: 0, tile }).ok).toBe(false);
     state.empires[0]!.unlocks.push('ship:battleship');
-    expect(dispatch(state, { type: 'BuildShip', empire: 0, hex }).ok).toBe(true);
+    expect(dispatch(state, { type: 'BuildShip', empire: 0, tile }).ok).toBe(true);
     run(state, state.config.ship.battleshipSeconds + 0.2);
     const ship = state.ships.find(item => item.kind === 'battleship')!;
-    expect(dispatch(state, { type: 'OrderShip', empire: 0, ship: ship.id, target: { q: 2, r: 2 } }).ok).toBe(false);
-    expect(dispatch(state, { type: 'OrderShip', empire: 0, ship: ship.id, target: { q: 15, r: 9 } }).ok).toBe(true);
+    expect(dispatch(state, { type: 'OrderShip', empire: 0, ship: ship.id, target: { x: 2, y: 2 } }).ok).toBe(false);
+    expect(dispatch(state, { type: 'OrderShip', empire: 0, ship: ship.id, target: { x: 15, y: 9 } }).ok).toBe(true);
     for (let i = 0; i < 2000; i++) {
       step(state, FIXED_DT);
       expect(isWater(gridAt(state.grid, ship.pos)!.terrain)).toBe(true);
     }
-    expect(ship.pos).toEqual({ q: 15, r: 9 });
+    expect(ship.pos).toEqual({ x: 15, y: 9 });
   });
 
   test('fires at transports before battleships', () => {
@@ -293,8 +293,8 @@ describe('battleships', () => {
     (boat as { kind: string }).kind = 'transport';
     boat.hp = 500;
     boat.path = [gridIndex(state.grid, 15, 6), gridIndex(state.grid, 15, 7)];
-    boat.beach = { q: 3, r: 3 };
-    boat.focus = { q: 3, r: 3 };
+    boat.beach = { x: 3, y: 3 };
+    boat.focus = { x: 3, y: 3 };
     run(state, FIXED_DT);
     expect(gunner.cooldown).toBeGreaterThan(0);
     expect(boat.hp).toBeLessThan(500);
@@ -304,7 +304,7 @@ describe('battleships', () => {
   test('coastal fire hurts defenders and destroys buildings', () => {
     const state = seaState();
     declareWar(state, 0, 1);
-    const market = gridAt(state.grid, { q: 28, r: 5 })!;
+    const market = gridAt(state.grid, { x: 28, y: 5 })!;
     setBuilding(state, market, createBuilding(state, 'market', 1, 0));
     const [defender] = spawnUnits(state, 1, market, 1, 'tank');
     battleship(state, 0, 22, 5);
@@ -329,7 +329,7 @@ describe('battleships', () => {
     declareWar(state, 0, 1);
     state.empires[0]!.isHuman = false;
     const home = port(state, 6, 5);
-    for (const cell of state.grid.cells) if (cell.q === EAST_COAST) setOwner(state, cell, 1);
+    for (const cell of state.grid.cells) if (cell.x === EAST_COAST) setOwner(state, cell, 1);
     Object.assign(state.empires[0]!, { gold: 5000, science: 500,});
     const bot = createBot({ empire: 0, seed: 1 });
     for (let i = 0; i < 700 && !state.ships.some(ship => ship.kind === 'battleship' && ship.path.length > 0); i++) {
@@ -344,14 +344,14 @@ describe('battleships', () => {
   test('cannons and batteries hit ships', () => {
     const state = seaState();
     declareWar(state, 0, 1);
-    const site = gridAt(state.grid, { q: WEST_COAST, r: 5 })!;
+    const site = gridAt(state.grid, { x: WEST_COAST, y: 5 })!;
     const cannon = createBuilding(state, 'cannon', 1, 0);
     setBuilding(state, site, cannon);
     const ship = battleship(state, 1, 9, 5);
     expect(dispatch(state, { type: 'FireCannon', empire: 0, from: site, target: ship.pos }).ok).toBe(true);
     expect(ship.hp).toBeLessThan(state.config.ship.battleship.hp);
 
-    const gun = gridAt(state.grid, { q: WEST_COAST, r: 7 })!;
+    const gun = gridAt(state.grid, { x: WEST_COAST, y: 7 })!;
     setBuilding(state, gun, createBuilding(state, 'battery', 1, 0));
     const before = ship.hp;
     run(state, FIXED_DT);
@@ -360,9 +360,9 @@ describe('battleships', () => {
 });
 
 describe('trade and blockade', () => {
-  function tradePorts(): { state: GameState; a: HexCell; b: HexCell } {
+  function tradePorts(): { state: GameState; a: Tile; b: Tile } {
     const state = seaState();
-    const b = gridAt(state.grid, { q: EAST_COAST, r: 5 })!;
+    const b = gridAt(state.grid, { x: EAST_COAST, y: 5 })!;
     setOwner(state, b, 1);
     setBuilding(state, b, createBuilding(state, 'port', 1, 0));
     return { state, a: port(state, WEST_COAST, 5), b };
@@ -390,7 +390,7 @@ describe('trade and blockade', () => {
   test('blockade stops trade and ship output; an escort lifts it', () => {
     const { state, a } = tradePorts();
     state.empires.push(testEmpire({ id: 2 }));
-    setOwner(state, gridAt(state.grid, { q: 29, r: 0 })!, 2);
+    setOwner(state, gridAt(state.grid, { x: 29, y: 0 })!, 2);
     declareWar(state, 2, 0);
     battleship(state, 2, 8, 5).cooldown = 999;
     expect(isBlockaded(state, a)).toBe(true);
@@ -405,7 +405,7 @@ describe('trade and blockade', () => {
     const state = seaState();
     battleship(state, 0, 8, 1);
     battleship(state, 0, 20, 10);
-    expect(shipsNear(state, { q: 8, r: 2 }, 3).length).toBe(1);
+    expect(shipsNear(state, { x: 8, y: 2 }, 3).length).toBe(1);
   });
 });
 
@@ -453,11 +453,11 @@ describe('bots at sea', () => {
   });
 });
 
-function dispatchable(state: GameState, cell: HexCell): boolean {
+function dispatchable(state: GameState, cell: Tile): boolean {
   const empire = state.empires[cell.owner]!;
   const copy = empire.gold;
   empire.gold = 1000;
-  const result = dispatch(state, { type: 'PlaceBuilding', empire: cell.owner, hex: cell, kind: 'port' });
+  const result = dispatch(state, { type: 'PlaceBuilding', empire: cell.owner, tile: cell, kind: 'port' });
   empire.gold = copy;
   return result.ok;
 }

@@ -1,5 +1,5 @@
+import type { Tile } from '../../map/map.types';
 import { stepBoarding } from './boarding.system';
-import type { HexCell } from '../../map/map.types';
 import { isClaimable } from '../../map/terrain.service';
 import { UNIT_TUNING } from '../../unit/unit.constants';
 import { setOwner } from '../../map/world-index.service';
@@ -128,9 +128,9 @@ function producerAlive(state: GameState, line: ProductionQueue): boolean {
 
 function spawnFrom(state: GameState, line: ProductionQueue, kind: Unit['kind']): void {
   const cell = state.grid.cells[line.at]!;
-  const size = state.config.map.hexSize;
-  const cx = (cell.q + 0.5) * size;
-  const cy = (cell.r + 0.5) * size;
+  const size = state.config.map.tileSize;
+  const cx = (cell.x + 0.5) * size;
+  const cy = (cell.y + 0.5) * size;
   for (let attempt = 0; attempt < 12; attempt++) {
     const angle = nextFloat(state.rng) * Math.PI * 2;
     const x = cx + Math.cos(angle) * UNIT_TUNING.spawnRadius;
@@ -326,7 +326,7 @@ function move(world: UnitWorld, unit: Unit, dx: number, dy: number): void {
   }
 }
 
-function passable(world: UnitWorld, unit: Unit, cell: HexCell | undefined): boolean {
+function passable(world: UnitWorld, unit: Unit, cell: Tile | undefined): boolean {
   if (!cell || !isWalkable(cell)) return false;
   const owner = cell.owner;
   if (owner === NEUTRAL_OWNER || owner === unit.empire || !hostile(world, unit.empire, owner)) return true;
@@ -334,10 +334,10 @@ function passable(world: UnitWorld, unit: Unit, cell: HexCell | undefined): bool
   return bordersOwn(world.state, cell, unit.empire);
 }
 
-function bordersOwn(state: GameState, cell: HexCell, empire: number): boolean {
-  for (let dq = -1; dq <= 1; dq++) {
-    for (let dr = -1; dr <= 1; dr++) {
-      if ((dq !== 0 || dr !== 0) && gridAt(state.grid, { q: cell.q + dq, r: cell.r + dr })?.owner === empire) return true;
+function bordersOwn(state: GameState, cell: Tile, empire: number): boolean {
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      if ((dx !== 0 || dy !== 0) && gridAt(state.grid, { x: cell.x + dx, y: cell.y + dy })?.owner === empire) return true;
     }
   }
   return false;
@@ -358,8 +358,8 @@ function separate(world: UnitWorld, unit: Unit, stats: UnitStats): void {
     const push = (need - gap) * (otherSize > stats.size ? 0.8 : 0.5);
     move(world, unit, (ox / gap) * push, (oy / gap) * push);
   });
-  const width = state.grid.width * state.config.map.hexSize;
-  const height = state.grid.height * state.config.map.hexSize;
+  const width = state.grid.width * state.config.map.tileSize;
+  const height = state.grid.height * state.config.map.tileSize;
   unit.x = clamp(unit.x, 5, width - 5);
   unit.y = clamp(unit.y, 5, height - 5);
 }
@@ -387,7 +387,7 @@ function removeDead(state: GameState): void {
   state.units = state.units.filter(unit => unit.hp > 0);
 }
 
-function capturable(world: UnitWorld, unit: Unit, cell: HexCell): boolean {
+function capturable(world: UnitWorld, unit: Unit, cell: Tile): boolean {
   if (!isClaimable(cell.terrain) || cell.owner === unit.empire) return false;
   return cell.owner === NEUTRAL_OWNER || hostile(world, unit.empire, cell.owner);
 }
@@ -411,7 +411,7 @@ function stepCaptures(world: UnitWorld, dt: number): void {
       unit.capture = 0;
       continue;
     }
-    const at = gridIndex(state.grid, cell.q, cell.r);
+    const at = gridIndex(state.grid, cell.x, cell.y);
     if (unit.captureAt !== at) {
       unit.captureAt = at;
       unit.capture = 0;
@@ -447,12 +447,12 @@ function stepCrew(world: UnitWorld, crew: readonly Unit[], dt: number): void {
   }
 }
 
-function skirmish(state: GameState, unit: Unit, cell: HexCell): void {
+function skirmish(state: GameState, unit: Unit, cell: Tile): void {
   if (unit.moving || unit.cooldown > 0 || unit.setup > 0 || unit.boarding) return;
   const weapon = unitStats(unit.kind).weapon;
-  const size = state.config.map.hexSize;
-  const ex = (cell.q + 0.15 + nextFloat(state.rng) * 0.7) * size;
-  const ey = (cell.r + 0.15 + nextFloat(state.rng) * 0.7) * size;
+  const size = state.config.map.tileSize;
+  const ex = (cell.x + 0.15 + nextFloat(state.rng) * 0.7) * size;
+  const ey = (cell.y + 0.15 + nextFloat(state.rng) * 0.7) * size;
   unit.face = Math.atan2(ey - unit.y, ex - unit.x);
   unit.cooldown = weapon.cooldown * jitter(state) * UNIT_TUNING.captureFireSlowdown;
   pushUnitEvent(state, {

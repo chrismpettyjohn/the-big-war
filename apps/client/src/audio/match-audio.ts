@@ -22,7 +22,7 @@ export function snapshotMatch(state: GameState): MatchSnapshot {
   for (const ship of state.ships) if (ship.empire === player) ownShips.set(ship.id, ship.cooldown);
   const empire = state.empires.find(item => item.id === player);
   return {
-    hexes: empire?.hexCount ?? 0,
+    tiles: empire?.tileCount ?? 0,
     research: empire?.research.completed.length ?? 0,
     offers: pendingOffersTo(state, player).length,
     playerFronts: state.units.filter(unit => unit.empire === player && unit.target !== null).length,
@@ -36,8 +36,8 @@ export function snapshotMatch(state: GameState): MatchSnapshot {
 
 export function diffSounds(previous: MatchSnapshot, next: MatchSnapshot): readonly SoundId[] {
   const sounds: SoundId[] = [];
-  if (next.hexes > previous.hexes) sounds.push('capture');
-  if (next.hexes < previous.hexes) sounds.push('hexLost');
+  if (next.tiles > previous.tiles) sounds.push('capture');
+  if (next.tiles < previous.tiles) sounds.push('tileLost');
   if (next.research > previous.research) sounds.push('research');
   if (next.offers > previous.offers) sounds.push('offer');
   if (next.playerFronts > previous.playerFronts) sounds.push('battle');

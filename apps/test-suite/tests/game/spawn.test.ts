@@ -11,8 +11,8 @@ describe('ChooseSpawn', () => {
     const state = fresh();
     const old = state.grid.cells.find(cell => cell.building?.kind === 'city' && cell.owner === 0)!;
     const target = state.grid.cells.find(cell => {
-      const result = dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { q: cell.q, r: cell.r } });
-      return result.ok && (cell.q !== old.q || cell.r !== old.r);
+      const result = dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { x: cell.x, y: cell.y } });
+      return result.ok && (cell.x !== old.x || cell.y !== old.y);
     })!;
     expect(target.owner).toBe(0);
     expect(target.building?.kind).toBe('city');
@@ -44,7 +44,7 @@ describe('spawn phase', () => {
     expect(state.elapsed).toBe(0);
     expect(state.empires.every(empire => empire.alive)).toBe(true);
 
-    expect(state.grid.cells.some(cell => dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { q: cell.q, r: cell.r } }).ok)).toBe(true);
+    expect(state.grid.cells.some(cell => dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { x: cell.x, y: cell.y } }).ok)).toBe(true);
     expect(dispatch(state, { type: 'ConfirmSpawn' }).ok).toBe(true);
     expect(state.spawnSites).toEqual([]);
     expect(owned(state, 0)).toBeGreaterThan(0);
@@ -56,7 +56,7 @@ describe('spawn phase', () => {
     const state = picking();
     const rival = state.spawnSites[1]!;
     expect(dispatch(state, { type: 'ChooseSpawn', empire: 0, target: rival }).ok).toBe(false);
-    const target = state.grid.cells.find(cell => dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { q: cell.q, r: cell.r } }).ok)!;
+    const target = state.grid.cells.find(cell => dispatch(state, { type: 'ChooseSpawn', empire: 0, target: { x: cell.x, y: cell.y } }).ok)!;
     expect(state.grid.cells.every(cell => cell.owner < 0)).toBe(true);
     dispatch(state, { type: 'ConfirmSpawn' });
     expect(target.owner).toBe(0);

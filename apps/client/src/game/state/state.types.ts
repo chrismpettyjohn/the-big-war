@@ -6,7 +6,7 @@ import type { DiplomacySlice } from '../diplomacy/diplomacy.types';
 import type { ConstructionSlice } from '../building/building.types';
 import type { GameConfig, GameSpeed } from '../config/config.types';
 import type { EmpireId, EmpiresSlice } from '../empire/empire.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { SimulationState } from '@the-big-war/game-engine/simulation/simulation.types';
 
 export type EndReason = 'elimination' | 'domination';
@@ -14,7 +14,7 @@ export type EndReason = 'elimination' | 'domination';
 export interface MatchSlice extends SimulationState {
   readonly config: GameConfig;
   playerEmpire: EmpireId;
-  spawnSites: (Axial | null)[];
+  spawnSites: (TileCoord | null)[];
   speed: GameSpeed;
   rng: Rng;
   winner: EmpireId | null;

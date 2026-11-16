@@ -13,10 +13,10 @@ import type {
 } from '../commands.types';
 
 export function handlePlaceBuilding(state: GameState, command: PlaceBuildingCommand): CommandResult {
-  const error = placementError(state, command.empire, command.hex, command.kind);
+  const error = placementError(state, command.empire, command.tile, command.kind);
   if (error) return fail(command.type, error);
   const empire = state.empires[command.empire]!;
-  const cell = gridAt(state.grid, command.hex)!;
+  const cell = gridAt(state.grid, command.tile)!;
   const spec = state.config.buildings[command.kind];
 
   empire.gold -= buildingCost(state, command.empire, command.kind);
@@ -27,7 +27,7 @@ export function handlePlaceBuilding(state: GameState, command: PlaceBuildingComm
 }
 
 export const handleDemolishBuilding = withLiveEmpire<DemolishBuildingCommand>((state, command) => {
-  const cell = gridAt(state.grid, command.hex);
+  const cell = gridAt(state.grid, command.tile);
   if (!cell || !cell.building) return fail(command.type, 'invalid_target');
   if (cell.owner !== command.empire) return fail(command.type, 'invalid_target');
 
@@ -36,9 +36,9 @@ export const handleDemolishBuilding = withLiveEmpire<DemolishBuildingCommand>((s
 });
 
 export function handleUpgradeBuilding(state: GameState, command: UpgradeBuildingCommand): CommandResult {
-  const error = upgradeError(state, command.empire, command.hex);
+  const error = upgradeError(state, command.empire, command.tile);
   if (error) return fail(command.type, error);
-  const building = gridAt(state.grid, command.hex)!.building!;
+  const building = gridAt(state.grid, command.tile)!.building!;
   state.empires[command.empire]!.gold -= upgradeCost(state, building);
   building.level += 1;
   return ok(command.type);

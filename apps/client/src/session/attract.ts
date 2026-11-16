@@ -45,7 +45,7 @@ export function createAttractMode(options: AttractOptions): AttractMode {
 
   const mapExtent = () => {
     const { grid, config } = store.raw;
-    return { width: grid.width * config.map.hexSize, height: grid.height * config.map.hexSize };
+    return { width: grid.width * config.map.tileSize, height: grid.height * config.map.tileSize };
   };
 
   const next = async (): Promise<void> => {

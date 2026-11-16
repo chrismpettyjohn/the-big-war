@@ -1,12 +1,12 @@
 import { Container, Graphics } from 'pixi.js';
-import type { HexRange } from './terrain-layer';
-import type { HexCell } from '../game/map/map.types';
+import type { TileRange } from './terrain-layer';
+import type { Tile } from '../game/map/map.types';
 import type { PlacementGhost } from './overlay-layer.types';
 import type { BuildingId } from '../game/building/building.types';
 import type { TrenchSample, TrenchShape } from './trench-geometry';
 import { trenchPaths, trenchSamples, trenchShape } from './trench-geometry';
-import type { AxialGrid, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
-import { axialToPixel, gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import type { TileGrid, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import { tileToPixel, gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import {
   SANDBAG_COLOR,
   SANDBAG_OUTLINE,
@@ -50,31 +50,31 @@ export class FieldworksLayer {
   }
 
   draw(
-    grid: AxialGrid<HexCell>,
+    grid: TileGrid<Tile>,
     buildings: readonly number[],
-    hexSize: number,
-    range: HexRange | null,
+    tileSize: number,
+    range: TileRange | null,
     ghost: PlacementGhost | null,
   ): void {
     const trenchGhost = ghost?.kind === 'trench' ? ghost : null;
-    const planned = trenchGhost?.valid ? trenchGhost.hex : null;
+    const planned = trenchGhost?.valid ? trenchGhost.tile : null;
     const seen = new Set<BuildingId>();
     if (range) {
       for (const at of buildings) {
         const cell = grid.cells[at];
         const building = cell?.building;
         if (!cell || !building || building.kind !== 'trench') continue;
-        if (cell.q < range.minQ || cell.q > range.maxQ || cell.r < range.minR || cell.r > range.maxR) continue;
+        if (cell.x < range.minX || cell.x > range.maxX || cell.y < range.minY || cell.y > range.maxY) continue;
         seen.add(building.id);
         const shape = trenchShape(grid, cell, planned);
-        const key = `${hexSize},${shape.key},${building.buildRemaining > 0}`;
+        const key = `${tileSize},${shape.key},${building.buildRemaining > 0}`;
         const entry = this.acquire(building.id);
         if (entry.key !== key) {
           entry.key = key;
           entry.object.clear();
-          drawTrench(entry.object, shape, hexSize);
+          drawTrench(entry.object, shape, tileSize);
         }
-        const center = axialToPixel(cell, hexSize);
+        const center = tileToPixel(cell, tileSize);
         entry.object.position.set(center.x, center.y);
         entry.object.alpha = building.buildRemaining > 0 ? CONSTRUCTION_ALPHA : 1;
       }
@@ -85,25 +85,25 @@ export class FieldworksLayer {
       this.free.push(entry.object);
       this.entries.delete(id);
     }
-    this.drawGhost(grid, hexSize, trenchGhost);
+    this.drawGhost(grid, tileSize, trenchGhost);
   }
 
-  private drawGhost(grid: AxialGrid<HexCell>, hexSize: number, ghost: PlacementGhost | null): void {
-    const cell = ghost ? gridAt(grid, ghost.hex) : null;
+  private drawGhost(grid: TileGrid<Tile>, tileSize: number, ghost: PlacementGhost | null): void {
+    const cell = ghost ? gridAt(grid, ghost.tile) : null;
     if (!ghost || !cell) {
       if (this.ghost.parent) this.container.removeChild(this.ghost);
       return;
     }
     const shape = trenchShape(grid, cell);
-    const key = `${hexSize},${shape.key}`;
+    const key = `${tileSize},${shape.key}`;
     if (key !== this.ghostKey) {
       this.ghostKey = key;
       this.ghost.clear();
-      drawTrench(this.ghost, shape, hexSize);
+      drawTrench(this.ghost, shape, tileSize);
     }
     this.ghost.alpha = ghost.valid ? GHOST_ALPHA : INVALID_GHOST_ALPHA;
     this.ghost.tint = ghost.valid ? 0xffffff : INVALID_GHOST_TINT;
-    const center = axialToPixel(cell, hexSize);
+    const center = tileToPixel(cell, tileSize);
     this.ghost.position.set(center.x, center.y);
     this.container.addChild(this.ghost);
   }
@@ -130,21 +130,21 @@ export class FieldworksLayer {
   }
 }
 
-function drawTrench(g: Graphics, shape: TrenchShape, hexSize: number): void {
-  const paths = trenchPaths(shape, hexSize);
+function drawTrench(g: Graphics, shape: TrenchShape, tileSize: number): void {
+  const paths = trenchPaths(shape, tileSize);
   const lone = shape.links.length === 0;
   const cap = lone ? 'round' : 'butt';
 
-  for (const path of paths) polyline(g, path, SPOIL_WIDTH * hexSize, TRENCH_SPOIL_COLOR, 0.55, cap);
-  for (const path of paths) polyline(g, path, WALL_WIDTH * hexSize, TRENCH_EARTH_COLOR, 1, cap);
-  for (const path of paths) polyline(g, path, FLOOR_WIDTH * hexSize, TRENCH_FLOOR_COLOR, 1, cap);
-  if (shape.links.length === 1) deadEnd(g, hexSize);
+  for (const path of paths) polyline(g, path, SPOIL_WIDTH * tileSize, TRENCH_SPOIL_COLOR, 0.55, cap);
+  for (const path of paths) polyline(g, path, WALL_WIDTH * tileSize, TRENCH_EARTH_COLOR, 1, cap);
+  for (const path of paths) polyline(g, path, FLOOR_WIDTH * tileSize, TRENCH_FLOOR_COLOR, 1, cap);
+  if (shape.links.length === 1) deadEnd(g, tileSize);
 
-  const bags = trenchSamples(shape, hexSize, hexSize * BAG_SPACING);
-  sandbags(g, bags, hexSize, BAG_OFFSET, 1);
-  sandbags(g, bags, hexSize, -BAG_OFFSET, 0.8);
+  const bags = trenchSamples(shape, tileSize, tileSize * BAG_SPACING);
+  sandbags(g, bags, tileSize, BAG_OFFSET, 1);
+  sandbags(g, bags, tileSize, -BAG_OFFSET, 0.8);
 
-  if (shape.facing) barbedWire(g, trenchSamples(shape, hexSize, hexSize * STAKE_SPACING), hexSize);
+  if (shape.facing) barbedWire(g, trenchSamples(shape, tileSize, tileSize * STAKE_SPACING), tileSize);
 }
 
 function polyline(
@@ -162,20 +162,20 @@ function polyline(
   g.stroke({ width, color, alpha, cap, join: 'round' });
 }
 
-function deadEnd(g: Graphics, hexSize: number): void {
-  g.circle(0, 0, (WALL_WIDTH * hexSize) / 2);
+function deadEnd(g: Graphics, tileSize: number): void {
+  g.circle(0, 0, (WALL_WIDTH * tileSize) / 2);
   g.fill({ color: TRENCH_EARTH_COLOR });
-  g.circle(0, 0, (FLOOR_WIDTH * hexSize) / 2);
+  g.circle(0, 0, (FLOOR_WIDTH * tileSize) / 2);
   g.fill({ color: TRENCH_FLOOR_COLOR });
 }
 
-function sandbags(g: Graphics, samples: readonly TrenchSample[], hexSize: number, offset: number, shade: number): void {
-  const length = hexSize * BAG_SPACING * 0.52;
-  const depth = hexSize * 0.036;
+function sandbags(g: Graphics, samples: readonly TrenchSample[], tileSize: number, offset: number, shade: number): void {
+  const length = tileSize * BAG_SPACING * 0.52;
+  const depth = tileSize * 0.036;
   const color = shade < 1 ? SANDBAG_SHADE : SANDBAG_COLOR;
   for (const { at, dir, front } of samples) {
-    const cx = at.x + front.x * offset * hexSize;
-    const cy = at.y + front.y * offset * hexSize;
+    const cx = at.x + front.x * offset * tileSize;
+    const cy = at.y + front.y * offset * tileSize;
     const corners = [
       { x: cx - dir.x * length - front.x * depth, y: cy - dir.y * length - front.y * depth },
       { x: cx + dir.x * length - front.x * depth, y: cy + dir.y * length - front.y * depth },
@@ -186,32 +186,32 @@ function sandbags(g: Graphics, samples: readonly TrenchSample[], hexSize: number
     g.fill({ color: 0x000000, alpha: 0.22 });
     g.poly(corners.flatMap(corner => [corner.x, corner.y]));
     g.fill({ color });
-    g.stroke({ width: Math.max(0.6, hexSize * 0.012), color: SANDBAG_OUTLINE, join: 'round' });
+    g.stroke({ width: Math.max(0.6, tileSize * 0.012), color: SANDBAG_OUTLINE, join: 'round' });
   }
 }
 
-function barbedWire(g: Graphics, samples: readonly TrenchSample[], hexSize: number): void {
+function barbedWire(g: Graphics, samples: readonly TrenchSample[], tileSize: number): void {
   const stakes = samples.map(({ at, front }) => ({
-    x: at.x + front.x * WIRE_OFFSET * hexSize,
-    y: at.y + front.y * WIRE_OFFSET * hexSize,
+    x: at.x + front.x * WIRE_OFFSET * tileSize,
+    y: at.y + front.y * WIRE_OFFSET * tileSize,
   }));
-  const arm = hexSize * 0.035;
+  const arm = tileSize * 0.035;
   for (const at of stakes) {
     g.moveTo(at.x - arm, at.y - arm);
     g.lineTo(at.x + arm, at.y + arm);
     g.moveTo(at.x + arm, at.y - arm);
     g.lineTo(at.x - arm, at.y + arm);
   }
-  g.stroke({ width: Math.max(0.8, hexSize * 0.02), color: STAKE_COLOR });
+  g.stroke({ width: Math.max(0.8, tileSize * 0.02), color: STAKE_COLOR });
   for (let i = 1; i < stakes.length; i++) {
     const a = stakes[i - 1]!;
     const b = stakes[i]!;
-    if (Math.hypot(b.x - a.x, b.y - a.y) > hexSize * STAKE_SPACING * 2.4) continue;
+    if (Math.hypot(b.x - a.x, b.y - a.y) > tileSize * STAKE_SPACING * 2.4) continue;
     for (const sag of [1, -1]) {
       g.moveTo(a.x, a.y);
-      g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag * hexSize * 0.03, b.x, b.y);
+      g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag * tileSize * 0.03, b.x, b.y);
     }
   }
-  g.stroke({ width: Math.max(0.5, hexSize * 0.01), color: WIRE_COLOR, alpha: 0.9 });
+  g.stroke({ width: Math.max(0.5, tileSize * 0.01), color: WIRE_COLOR, alpha: 0.9 });
 }
 

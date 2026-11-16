@@ -4,7 +4,7 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   map: {
     width: 72, 
     height: 42,
-    hexSize: 32,
+    tileSize: 32,
     seed: 1337,
     preset: 'pangaea',
   },
@@ -85,7 +85,7 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
     workersPerBuilding: 2,
     loadsPerTile: 10,
     workSeconds: 3,
-    walkSecondsPerHex: 0.8,
+    walkSecondsPerTile: 0.8,
     roadWalkFactor: 0.5,
     goldPerLoad: 1,
     oreLoadsPerTile: 40,

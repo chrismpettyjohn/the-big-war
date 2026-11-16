@@ -1,6 +1,6 @@
-export interface Axial {
-  q: number;
-  r: number;
+export interface TileCoord {
+  x: number;
+  y: number;
 }
 
 export interface Pixel {
@@ -8,7 +8,7 @@ export interface Pixel {
   y: number;
 }
 
-export interface AxialGrid<T> {
+export interface TileGrid<T> {
   readonly width: number;
   readonly height: number;
 

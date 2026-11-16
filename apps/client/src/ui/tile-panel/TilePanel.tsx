@@ -1,25 +1,25 @@
-import './HexPanel.css';
+import './TilePanel.css';
 import { createSignal, Show } from 'solid-js';
 import { ownerCss } from '../../render/theme';
 import { buildingLabel, terrainLabel } from '../text';
-import type { HexPanelProps } from './HexPanel.types';
 import { Bar } from '@the-big-war/frontend/ui/bar/Bar';
+import type { TilePanelProps } from './TilePanel.types';
 import { gameStore } from '../../game/store/store.service';
 import { Panel } from '@the-big-war/frontend/ui/panel/Panel';
 import { hasUnlock } from '../../game/research/research.service';
 import { trenchOccupants } from '../../game/trench/trench.service';
-import { buildingState, ownNeighbourCount } from './HexPanel.utility';
+import { buildingState, ownNeighbourCount } from './TilePanel.utility';
 import { boatsFrom, portBoatLimit } from '../../game/ship/ship.service';
 import { portUpgradeCost, upgradeError } from '../../game/building/building.service';
 
-export type { HexPanelProps };
+export type { TilePanelProps };
 
-export const HexPanel = (props: HexPanelProps) => {
+export const TilePanel = (props: TilePanelProps) => {
   const store = gameStore();
   const [confirmDemolish, setConfirmDemolish] = createSignal(false);
 
-  const hex = () => props.controllers.selectedHex();
-  const cell = () => store.live.cellAt(hex());
+  const tile = () => props.controllers.selectedTile();
+  const cell = () => store.live.cellAt(tile());
   const player = () => store.state.playerEmpire;
   const isOwn = () => cell()?.owner === player();
   const isForeign = () => {
@@ -38,13 +38,13 @@ export const HexPanel = (props: HexPanelProps) => {
   };
 
   const upgradeBlocker = () => {
-    const selected = hex();
+    const selected = tile();
     return selected ? upgradeError(store.state, player(), selected) : null;
   };
   const upgrade = () => {
-    const selected = hex();
+    const selected = tile();
     if (!selected) return;
-    props.controllers.run({ type: 'UpgradeBuilding', empire: player(), hex: selected });
+    props.controllers.run({ type: 'UpgradeBuilding', empire: player(), tile: selected });
   };
 
   const ownPort = () => {
@@ -52,20 +52,20 @@ export const HexPanel = (props: HexPanelProps) => {
     return current?.kind === 'port' && isOwn() && current.buildRemaining <= 0 ? current : null;
   };
   const buildShip = () => {
-    const selected = hex();
+    const selected = tile();
     if (!selected) return;
-    props.controllers.run({ type: 'BuildShip', empire: player(), hex: selected });
+    props.controllers.run({ type: 'BuildShip', empire: player(), tile: selected });
   };
 
   const demolish = () => {
-    const selected = hex();
+    const selected = tile();
     if (!selected) return;
-    props.controllers.run({ type: 'DemolishBuilding', empire: player(), hex: selected });
+    props.controllers.run({ type: 'DemolishBuilding', empire: player(), tile: selected });
     setConfirmDemolish(false);
   };
 
   const startFire = () => {
-    const selected = hex();
+    const selected = tile();
     if (!selected) return;
     props.controllers.setTool({ kind: 'cannon', from: selected });
     props.onClose();
@@ -85,13 +85,13 @@ export const HexPanel = (props: HexPanelProps) => {
   };
 
   const ownNeighbours = () => {
-    const selected = hex();
+    const selected = tile();
     return selected ? ownNeighbourCount(store.state, selected, player()) : 0;
   };
 
   return (
     <Panel
-      title={hex() ? `${hex()!.q}, ${hex()!.r}` : 'Territory'}
+      title={tile() ? `${tile()!.x}, ${tile()!.y}` : 'Territory'}
       kind={cell() ? terrainLabel(cell()!.terrain) : undefined}
       onClose={props.onClose}
     >
@@ -203,7 +203,7 @@ export const HexPanel = (props: HexPanelProps) => {
 
             <Show when={isOwn()}>
               <span class="kit-note">
-                Pick a building, then click one of your hexes. Buildings need an empty hex around them. · {ownNeighbours()}/6
+                Pick a building, then click one of your tiles. Buildings need an empty tile around them. · {ownNeighbours()}/6
               </span>
             </Show>
 

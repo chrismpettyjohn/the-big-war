@@ -11,8 +11,8 @@ import { placementError } from '../game/building/building.service';
 import type { MatchRuntime, MatchRuntimeOptions } from './runtime.types';
 import { createFrameLoop } from '@the-big-war/frontend/session/frame-loop';
 import { attachInput, type InputIntent } from '@the-big-war/frontend/session/input';
-import type { Axial, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
-import { axialToPixel, gridInBounds } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import type { TileCoord, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import { tileToPixel, gridInBounds } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 export type * from './runtime.types';
 
@@ -60,11 +60,11 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
     setCameraMoved(false);
   };
 
-  const localToHex = (at: Pixel): Axial | null => {
+  const localToTile = (at: Pixel): TileCoord | null => {
     const rect = host.getBoundingClientRect();
-    const hex = world.screenToHex(at.x + rect.left, at.y + rect.top);
-    if (!gridInBounds(store.raw.grid, hex.q, hex.r)) return null;
-    return hex;
+    const tile = world.screenToTile(at.x + rect.left, at.y + rect.top);
+    if (!gridInBounds(store.raw.grid, tile.x, tile.y)) return null;
+    return tile;
   };
 
   const heldKeys = new Set<string>();
@@ -83,10 +83,10 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
   const controllers = createControllers({
     store,
     viewport: () => ({ x: world.size.width, y: world.size.height }),
-    screenToHex: localToHex,
-    clientToHex: at => {
-      const hex = world.screenToHex(at.x, at.y);
-      return gridInBounds(store.raw.grid, hex.q, hex.r) ? hex : null;
+    screenToTile: localToTile,
+    clientToTile: at => {
+      const tile = world.screenToTile(at.x, at.y);
+      return gridInBounds(store.raw.grid, tile.x, tile.y) ? tile : null;
     },
     screenToWorld: localToWorld,
     view: () => ({
@@ -109,13 +109,13 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
 
   const empireCentroid = (empire: number): Pixel | null => {
     const grid = store.raw.grid;
-    const hexSize = store.raw.config.map.hexSize;
+    const tileSize = store.raw.config.map.tileSize;
     let sumX = 0;
     let sumY = 0;
     let count = 0;
     for (const cell of grid.cells) {
       if (cell.owner !== empire) continue;
-      const pixel = axialToPixel({ q: cell.q, r: cell.r }, hexSize);
+      const pixel = tileToPixel({ x: cell.x, y: cell.y }, tileSize);
       sumX += pixel.x;
       sumY += pixel.y;
       count++;
@@ -130,9 +130,9 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
       return;
     }
     const { grid, config } = store.raw;
-    const mapWidth = grid.width * config.map.hexSize;
-    const mapHeight = grid.height * config.map.hexSize;
-    world.camera.set({ scale: CITY_TILE_PX / config.map.hexSize });
+    const mapWidth = grid.width * config.map.tileSize;
+    const mapHeight = grid.height * config.map.tileSize;
+    world.camera.set({ scale: CITY_TILE_PX / config.map.tileSize });
     centreOnWorld(point);
     const zoom = world.camera.scale;
     world.camera.set({
@@ -143,7 +143,7 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
   };
 
   const pickSpawn = (at: Pixel) => {
-    const target = localToHex(at);
+    const target = localToTile(at);
     if (!target) return;
     controllers.run({ type: 'ChooseSpawn', empire: store.raw.playerEmpire, target }, () => {
       world.spawnFx('captureFlash', target, undefined);
@@ -153,16 +153,16 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
 
   const spawnPlots = (): SpawnPlot[] => {
     const plots: SpawnPlot[] = [];
-    store.raw.spawnSites.forEach((hex, empire) => {
-      if (hex) plots.push({ hex, color: ownerColor(empire), own: empire === store.raw.playerEmpire });
+    store.raw.spawnSites.forEach((tile, empire) => {
+      if (tile) plots.push({ tile, color: ownerColor(empire), own: empire === store.raw.playerEmpire });
     });
     return plots;
   };
 
   const showWholeMap = () => {
     const { grid, config } = store.raw;
-    const mapWidth = grid.width * config.map.hexSize;
-    const mapHeight = grid.height * config.map.hexSize;
+    const mapWidth = grid.width * config.map.tileSize;
+    const mapHeight = grid.height * config.map.tileSize;
     const scale = Math.min(world.size.width / mapWidth, world.size.height / mapHeight);
     world.camera.set({ scale, x: 0, y: 0 });
     const zoom = world.camera.scale;
@@ -207,7 +207,7 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
         return;
       case 'hover':
         pointer = intent.at;
-        controllers.setHover(localToHex(intent.at));
+        controllers.setHover(localToTile(intent.at));
         return;
       case 'leave':
         pointer = null;
@@ -280,16 +280,16 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
     });
 
     const tool = controllers.tool();
-    const hover = controllers.hoverHex();
+    const hover = controllers.hoverTile();
     const placing = tool.kind === 'place';
     world.setOverlay({
-      selected: controllers.selectedHex(),
+      selected: controllers.selectedTile(),
       selectedShip: controllers.selectedShip(),
       hovered: placing ? hover : null,
       ghost:
         placing && hover
           ? {
-              hex: hover,
+              tile: hover,
               kind: tool.building,
               valid: placementError(store.raw, store.raw.playerEmpire, hover, tool.building) === null,
             }
@@ -297,7 +297,7 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
       spawnPlots: choosingSpawn() ? spawnPlots() : [],
       cannonFrom: tool.kind === 'cannon' ? tool.from : null,
       cannonRange: store.raw.config.cannon.range,
-      cannonTarget: tool.kind === 'cannon' ? controllers.hoverHex() : null,
+      cannonTarget: tool.kind === 'cannon' ? controllers.hoverTile() : null,
     });
     world.render(store.raw);
 
@@ -348,30 +348,30 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
     },
     fillScreenFromLeft(): void {
       const grid = store.raw.grid;
-      const hexSize = store.raw.config.map.hexSize;
-      const mapWidth = grid.width * hexSize;
-      const mapHeight = grid.height * hexSize;
+      const tileSize = store.raw.config.map.tileSize;
+      const mapWidth = grid.width * tileSize;
+      const mapHeight = grid.height * tileSize;
       const viewWidth = world.size.width > 10 ? world.size.width : (typeof window !== 'undefined' ? window.innerWidth : 1200);
       const viewHeight = world.size.height > 10 ? world.size.height : (typeof window !== 'undefined' ? window.innerHeight : 800);
       const cover = Math.max(viewWidth / mapWidth, viewHeight / mapHeight);
-      const scale = Math.max(cover, HOME_TILE_PX / hexSize);
-      let minQ = Infinity;
-      let maxQ = -Infinity;
-      let minR = Infinity;
-      let maxR = -Infinity;
+      const scale = Math.max(cover, HOME_TILE_PX / tileSize);
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
       for (const cell of grid.cells) {
         if (cell.owner !== store.raw.playerEmpire) continue;
-        minQ = Math.min(minQ, cell.q);
-        maxQ = Math.max(maxQ, cell.q);
-        minR = Math.min(minR, cell.r);
-        maxR = Math.max(maxR, cell.r);
+        minX = Math.min(minX, cell.x);
+        maxX = Math.max(maxX, cell.x);
+        minY = Math.min(minY, cell.y);
+        maxY = Math.max(maxY, cell.y);
       }
-      if (minQ === Infinity) {
+      if (minX === Infinity) {
         world.camera.set({ scale, x: 0, y: Math.max(0, (mapHeight - viewHeight / scale) / 2) });
       } else {
-        const centreY = ((minR + maxR + 1) / 2) * hexSize;
-        const centreX = ((minQ + maxQ + 1) / 2) * hexSize;
-        const x = scale > cover ? centreX - viewWidth / (2 * scale) : Math.max(0, (minQ - 1) * hexSize);
+        const centreY = ((minY + maxY + 1) / 2) * tileSize;
+        const centreX = ((minX + maxX + 1) / 2) * tileSize;
+        const x = scale > cover ? centreX - viewWidth / (2 * scale) : Math.max(0, (minX - 1) * tileSize);
         world.camera.set({ scale, x, y: centreY - viewHeight / (2 * scale) });
       }
       const zoom = world.camera.scale;
@@ -379,13 +379,13 @@ export function createMatchRuntime(options: MatchRuntimeOptions): MatchRuntime {
         x: clampAxis(world.camera.x, mapWidth, viewWidth / zoom),
         y: clampAxis(world.camera.y, mapHeight, viewHeight / zoom),
       });
-      if (minQ !== Infinity) {
-        world.camera.set({ x: Math.min(world.camera.x, minQ * hexSize - LEFT_RAIL_PX / zoom) });
+      if (minX !== Infinity) {
+        world.camera.set({ x: Math.min(world.camera.x, minX * tileSize - LEFT_RAIL_PX / zoom) });
       }
       rememberHomeView();
     },
-    centreOnHex(hex: Axial): void {
-      centreOnWorld(axialToPixel(hex, store.raw.config.map.hexSize));
+    centreOnTile(tile: TileCoord): void {
+      centreOnWorld(tileToPixel(tile, store.raw.config.map.tileSize));
       syncCameraMoved();
     },
   };

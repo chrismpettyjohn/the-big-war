@@ -1,12 +1,12 @@
 import { atWar } from '../ship/ship.service';
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { FleetSlice } from '../ship/ship.types';
 import type { GameState } from '../state/state.types';
 import type { EmpireId } from '../empire/empire.types';
 import { buildingCellsOf } from '../map/world-index.service';
 import { nextFloat } from '@the-big-war/game-engine/rng/rng.service';
 import { FORMATION_RANK, UNIT_STATS, UNIT_TUNING } from './unit.constants';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { distance, gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import type { ArmySlice, Formation, Unit, UnitEvent, UnitId, UnitKind, UnitMode, UnitOrder, UnitStats } from './unit.types';
 
@@ -58,22 +58,22 @@ export function hostileUnits(state: GameState, a: EmpireId, b: EmpireId): boolea
   return atWar(state, a, b);
 }
 
-export function cellAtPixel(state: GameState, x: number, y: number): HexCell | undefined {
-  const size = state.config.map.hexSize;
-  return gridAt(state.grid, { q: Math.floor(x / size), r: Math.floor(y / size) });
+export function cellAtPixel(state: GameState, x: number, y: number): Tile | undefined {
+  const size = state.config.map.tileSize;
+  return gridAt(state.grid, { x: Math.floor(x / size), y: Math.floor(y / size) });
 }
 
-export function isWalkable(cell: HexCell | undefined): boolean {
+export function isWalkable(cell: Tile | undefined): boolean {
   return !!cell && cell.terrain !== 'water' && cell.terrain !== 'mountain';
 }
 
-export function captureSecondsFor(cell: HexCell): number {
+export function captureSecondsFor(cell: Tile): number {
   const building = cell.building;
   const factor = !building ? 1 : building.kind === 'city' ? UNIT_TUNING.captureCityFactor : UNIT_TUNING.captureBuildingFactor;
   return UNIT_TUNING.captureSeconds * factor;
 }
 
-export function isCover(cell: HexCell | undefined): boolean {
+export function isCover(cell: Tile | undefined): boolean {
   return !!cell && (cell.terrain === 'forest' || cell.terrain === 'mountain' || (cell.building?.kind === 'trench' && cell.building.buildRemaining <= 0));
 }
 
@@ -218,14 +218,14 @@ export function applyOrder(state: GameState, units: readonly Unit[], order: Unit
   }
 }
 
-export function shellUnits(state: GameState, shooter: EmpireId, at: Axial, radius: number, damage: number): number {
-  const size = state.config.map.hexSize;
+export function shellUnits(state: GameState, shooter: EmpireId, at: TileCoord, radius: number, damage: number): number {
+  const size = state.config.map.tileSize;
   let hits = 0;
   for (const unit of state.units) {
     if (unit.hp <= 0 || !hostileUnits(state, shooter, unit.empire)) continue;
-    const q = Math.floor(unit.x / size);
-    const r = Math.floor(unit.y / size);
-    if (Math.abs(q - at.q) > radius || Math.abs(r - at.r) > radius || distance({ q, r }, at) > radius) continue;
+    const x = Math.floor(unit.x / size);
+    const y = Math.floor(unit.y / size);
+    if (Math.abs(x - at.x) > radius || Math.abs(y - at.y) > radius || distance({ x, y }, at) > radius) continue;
     unit.hp -= weaponDamage(unitStats(unit.kind), 0, damage);
     hits += 1;
   }

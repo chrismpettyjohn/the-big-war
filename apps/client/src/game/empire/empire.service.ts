@@ -23,14 +23,14 @@ export function createEmpire(config: GameConfig, seed: EmpireSeed): Empire {
     bonuses: emptyModifierTotals(),
     research: { completed: [], chosen: {}, active: null },
     unlocks: [],
-    hexCount: 0,
+    tileCount: 0,
     alive: true,
     eliminatedAt: null,
   };
 }
 
-export function refreshHexCounts(state: GameState): void {
-  for (const empire of state.empires) empire.hexCount = ownedTileCount(state, empire.id);
+export function refreshTileCounts(state: GameState): void {
+  for (const empire of state.empires) empire.tileCount = ownedTileCount(state, empire.id);
 }
 
 export function hasUnlimitedResources(empire: Empire): boolean {

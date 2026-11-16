@@ -2,7 +2,7 @@ import type { FxKind } from './fx-layer';
 import type { UnitsView } from './units-layer';
 import type { OverlayState } from './overlay-layer';
 import type { GameState } from '../game/state/state.types';
-import type { Axial, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export interface Camera {
   
@@ -49,9 +49,9 @@ export interface WorldRenderer {
 
   pingUnits(x: number, y: number, color: number): void;
 
-  spawnFx(kind: FxKind, hex: Axial, color?: number): void;
+  spawnFx(kind: FxKind, tile: TileCoord, color?: number): void;
   
-  screenToHex(screenX: number, screenY: number): Axial;
+  screenToTile(screenX: number, screenY: number): TileCoord;
   
   screenToWorld(screenX: number, screenY: number): Pixel;
   

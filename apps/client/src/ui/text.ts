@@ -35,7 +35,7 @@ export function buildingLabel(kind: BuildingKind): string {
 }
 
 const BUILDING_DESCRIPTIONS: Readonly<Record<BuildingKind, string>> = {
-  city: 'The heart of your territory. Claims the hexes around it, defends them and lets you attack from nearby. Upgrading widens the territory it claims.',
+  city: 'The heart of your territory. Claims the tiles around it, defends them and lets you attack from nearby. Upgrading widens the territory it claims.',
   market: 'Earns a steady stream of gold. Needs civilians to work it.',
   lumberjack: 'Workers walk to the nearest forest in your territory and bring back wood for gold. The further the trees, the longer each trip.',
   miner: 'Workers walk to the nearest ore deposit in your territory and haul back ore worth far more than wood. Ore is rare, so fight for it.',
@@ -44,7 +44,7 @@ const BUILDING_DESCRIPTIONS: Readonly<Record<BuildingKind, string>> = {
   port: 'Coast only. Ships your units to land they cannot reach on foot, sends trade ships to friendly ports and builds battleships once researched. Upgrade it for more boats at sea. An enemy battleship nearby with no escort of yours blockades it.',
   fishery: 'Coast only. A cheap steady gold income, no fleet needed.',
   barracks: 'Trains soldiers you command directly: Infantry, Assault, Machine Gun and Sniper squads. Each barracks also raises your unit limit.',
-  cannon: 'Fires at distant hexes to damage defenders and clear forests and blast passes through mountains. Needs a reload between shots. Unlocked through research.',
+  cannon: 'Fires at distant tiles to damage defenders and clear forests and blast passes through mountains. Needs a reload between shots. Unlocked through research.',
   trench: 'Dug into the ground and links up with neighbouring trenches. Select infantry and click it to station up to 4 of them inside, where they hold position and are much harder to hit.',
   battery: 'Shells the strongest enemy attack in range on its own, with no gold per shot. Unlocked through research.',
   factory: 'Builds armour you command directly: fast MRAPs with a .50 cal turret and heavy tanks with a main gun and a machine gun. Each factory also raises your unit limit.',

@@ -31,7 +31,7 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
 const routes = new WeakMap<Unit, Route>();
 
 export function clearWalk(state: GameState, x0: number, y0: number, x1: number, y1: number): boolean {
-  const stride = state.config.map.hexSize / 2;
+  const stride = state.config.map.tileSize / 2;
   const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / stride);
   for (let at = 1; at < steps; at++) {
     const t = at / steps;
@@ -61,7 +61,7 @@ function replan(state: GameState, unit: Unit, goal: number, goalX: number, goalY
 }
 
 function nextPoint(state: GameState, unit: Unit, route: Route, goalX: number, goalY: number): Point {
-  const reach = state.config.map.hexSize * ROUTE_REACH;
+  const reach = state.config.map.tileSize * ROUTE_REACH;
   while (route.next < route.points.length) {
     const point = route.points[route.next]!;
     if (Math.hypot(point.x - unit.x, point.y - unit.y) > reach) return point;
@@ -70,16 +70,16 @@ function nextPoint(state: GameState, unit: Unit, route: Route, goalX: number, go
   return { x: goalX, y: goalY };
 }
 
-function tileAt(state: GameState, x: number, y: number): number {
-  const size = state.config.map.hexSize;
-  const q = Math.floor(x / size);
-  const r = Math.floor(y / size);
-  if (q < 0 || r < 0 || q >= state.grid.width || r >= state.grid.height) return -1;
-  return r * state.grid.width + q;
+function tileAt(state: GameState, px: number, py: number): number {
+  const size = state.config.map.tileSize;
+  const x = Math.floor(px / size);
+  const y = Math.floor(py / size);
+  if (x < 0 || y < 0 || x >= state.grid.width || y >= state.grid.height) return -1;
+  return y * state.grid.width + x;
 }
 
 function centre(state: GameState, tile: number): Point {
-  const size = state.config.map.hexSize;
+  const size = state.config.map.tileSize;
   return { x: ((tile % state.grid.width) + 0.5) * size, y: (Math.floor(tile / state.grid.width) + 0.5) * size };
 }
 
@@ -93,24 +93,24 @@ function plan(state: GameState, unit: Unit, goal: number, goalX: number, goalY: 
 
 function findPath(state: GameState, start: number, goal: number): number[] | null {
   const { width, height, cells } = state.grid;
-  const open = (q: number, r: number): boolean => q >= 0 && r >= 0 && q < width && r < height && isWalkable(cells[r * width + q]);
-  const gq = goal % width;
-  const gr = Math.floor(goal / width);
+  const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height && isWalkable(cells[y * width + x]);
+  const gx = goal % width;
+  const gy = Math.floor(goal / width);
   return aStar({
     start,
     goal,
     heuristic(node) {
-      const dq = Math.abs((node % width) - gq);
-      const dr = Math.abs(Math.floor(node / width) - gr);
-      return Math.max(dq, dr) + (Math.SQRT2 - 1) * Math.min(dq, dr);
+      const dx = Math.abs((node % width) - gx);
+      const dy = Math.abs(Math.floor(node / width) - gy);
+      return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
     },
     neighbors(node, visit) {
-      const q = node % width;
-      const r = Math.floor(node / width);
-      for (const [dq, dr] of DIRECTIONS) {
-        if (!open(q + dq, r + dr)) continue;
-        if (dq !== 0 && dr !== 0 && (!open(q + dq, r) || !open(q, r + dr))) continue;
-        visit((r + dr) * width + q + dq, dq !== 0 && dr !== 0 ? Math.SQRT2 : 1);
+      const x = node % width;
+      const y = Math.floor(node / width);
+      for (const [dx, dy] of DIRECTIONS) {
+        if (!open(x + dx, y + dy)) continue;
+        if (dx !== 0 && dy !== 0 && (!open(x + dx, y) || !open(x, y + dy))) continue;
+        visit((y + dy) * width + x + dx, dx !== 0 && dy !== 0 ? Math.SQRT2 : 1);
       }
     },
   });

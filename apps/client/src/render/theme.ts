@@ -84,11 +84,11 @@ export const PAVE_STREET = 0x57514a;
 export const PAVE_CURB = 0xb8b09f;
 export const PAVE_OWNER_TINT = 0.14;
 
-export const HEX_SHADE_MIN = -0.06;
-export const HEX_SHADE_MAX = 0.06;
+export const TILE_SHADE_MIN = -0.06;
+export const TILE_SHADE_MAX = 0.06;
 
-export const HEX_BORDER_WIDTH = 3;
-export const HEX_BORDER_DARKEN = 0.35;
+export const TILE_BORDER_WIDTH = 3;
+export const TILE_BORDER_DARKEN = 0.35;
 
 export const SELECTION_COLOR = 0xffffff;
 export const SELECTION_WIDTH = 3;
@@ -156,11 +156,11 @@ export function shadeColor(color: number, factor: number): number {
   return (r << 16) | (g << 8) | b;
 }
 
-export function hexShade(q: number, r: number): number {
+export function tileShade(x: number, y: number): number {
   
-  let h = (q * 374761393 + r * 668265263) | 0;
+  let h = (x * 374761393 + y * 668265263) | 0;
   h = (h ^ (h >>> 13)) * 1274126177;
   h = (h ^ (h >>> 16)) >>> 0;
   const unit = h / 0xffffffff;
-  return 1 + HEX_SHADE_MIN + unit * (HEX_SHADE_MAX - HEX_SHADE_MIN);
+  return 1 + TILE_SHADE_MIN + unit * (TILE_SHADE_MAX - TILE_SHADE_MIN);
 }

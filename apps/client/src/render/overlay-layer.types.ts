@@ -1,30 +1,30 @@
 import type { ShipId } from '../game/ship/ship.types';
 import type { BuildingKind } from '../game/building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export interface PlacementGhost {
-  readonly hex: Axial;
+  readonly tile: TileCoord;
   readonly kind: BuildingKind;
   readonly valid: boolean;
 }
 
 export interface SpawnPlot {
-  readonly hex: Axial;
+  readonly tile: TileCoord;
   readonly color: number;
   readonly own: boolean;
 }
 
 export interface OverlayState {
   
-  selected: Axial | null;
+  selected: TileCoord | null;
   
-  hovered: Axial | null;
+  hovered: TileCoord | null;
   
-  cannonFrom: Axial | null;
+  cannonFrom: TileCoord | null;
   
   cannonRange: number;
   
-  cannonTarget: Axial | null;
+  cannonTarget: TileCoord | null;
 
   ghost: PlacementGhost | null;
 

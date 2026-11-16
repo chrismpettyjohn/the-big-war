@@ -6,7 +6,7 @@ export interface MapConfig {
   readonly width: number;
   readonly height: number;
 
-  readonly hexSize: number;
+  readonly tileSize: number;
 
   readonly seed: number;
 
@@ -114,7 +114,7 @@ export interface GatherConfig {
   readonly loadsPerTile: number;
 
   readonly workSeconds: number;
-  readonly walkSecondsPerHex: number;
+  readonly walkSecondsPerTile: number;
 
   readonly roadWalkFactor: number;
 

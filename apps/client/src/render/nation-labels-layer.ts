@@ -4,7 +4,7 @@ import type { EmpireId } from '../game/empire/empire.types';
 import type { WorldIndex } from '../game/map/world-index.types';
 
 const LABEL_ALPHA = 0.28;
-const MIN_HEXES = 6;
+const MIN_TILES = 6;
 const FONT_SCALE = 0.12;
 const MAX_SPAN = 0.5;
 const REFRESH_SECONDS = 1;
@@ -22,18 +22,18 @@ export class NationLabelsLayer {
     this.container.eventMode = 'none';
   }
 
-  draw(state: GameState, hexSize: number): void {
+  draw(state: GameState, tileSize: number): void {
     const fresh = state.index !== this.index || state.elapsed < this.lastElapsed;
     if (!fresh && state.elapsed - this.lastElapsed < REFRESH_SECONDS) return;
     this.index = state.index;
     this.lastElapsed = state.elapsed;
 
-    const sums = largestClusters(state, hexSize);
+    const sums = largestClusters(state, tileSize);
 
     for (const empire of state.empires) {
       const s = sums.get(empire.id);
       let label = this.labels.get(empire.id);
-      if (!s || s.n < MIN_HEXES) {
+      if (!s || s.n < MIN_TILES) {
         if (label) label.visible = false;
         continue;
       }
@@ -50,12 +50,12 @@ export class NationLabelsLayer {
       const name = empire.name.toUpperCase();
       if (label.text !== name) label.text = name;
       label.visible = true;
-      const wanted = Math.max(8, hexSize * FONT_SCALE * Math.sqrt(s.n));
+      const wanted = Math.max(8, tileSize * FONT_SCALE * Math.sqrt(s.n));
       const font = Math.min(MAX_FONT, Math.round(wanted / FONT_STEP) * FONT_STEP || FONT_STEP);
       label.scale.set(1);
       if (label.style.fontSize !== font) label.style.fontSize = font;
-      const spanW = (s.maxX - s.minX + hexSize) * MAX_SPAN;
-      const spanH = (s.maxY - s.minY + hexSize) * MAX_SPAN;
+      const spanW = (s.maxX - s.minX + tileSize) * MAX_SPAN;
+      const spanH = (s.maxY - s.minY + tileSize) * MAX_SPAN;
       label.scale.set(Math.min(wanted / font, spanW / label.width, spanH / label.height));
       label.position.set(s.x / s.n, s.y / s.n);
     }
@@ -72,7 +72,7 @@ interface Cluster {
   maxY: number;
 }
 
-function largestClusters(state: GameState, hexSize: number): Map<EmpireId, Cluster> {
+function largestClusters(state: GameState, tileSize: number): Map<EmpireId, Cluster> {
   const { grid, index } = state;
   const { width, height, cells } = grid;
   const seen = new Uint8Array(cells.length);
@@ -94,21 +94,21 @@ function largestClusters(state: GameState, hexSize: number): Map<EmpireId, Clust
       stack.push(start);
       while (stack.length > 0) {
         const at = stack.pop()!;
-        const q = at % width;
-        const r = (at - q) / width;
-        const x = (q + 0.5) * hexSize;
-        const y = (r + 0.5) * hexSize;
-        cluster.x += x;
-        cluster.y += y;
+        const x = at % width;
+        const y = (at - x) / width;
+        const px = (x + 0.5) * tileSize;
+        const py = (y + 0.5) * tileSize;
+        cluster.x += px;
+        cluster.y += py;
         cluster.n += 1;
-        if (x < cluster.minX) cluster.minX = x;
-        if (x > cluster.maxX) cluster.maxX = x;
-        if (y < cluster.minY) cluster.minY = y;
-        if (y > cluster.maxY) cluster.maxY = y;
-        if (q + 1 < width) visit(at + 1);
-        if (q > 0) visit(at - 1);
-        if (r + 1 < height) visit(at + width);
-        if (r > 0) visit(at - width);
+        if (px < cluster.minX) cluster.minX = px;
+        if (px > cluster.maxX) cluster.maxX = px;
+        if (py < cluster.minY) cluster.minY = py;
+        if (py > cluster.maxY) cluster.maxY = py;
+        if (x + 1 < width) visit(at + 1);
+        if (x > 0) visit(at - 1);
+        if (y + 1 < height) visit(at + width);
+        if (y > 0) visit(at - width);
       }
       const current = best.get(owner);
       if (!current || cluster.n > current.n) best.set(owner, cluster);

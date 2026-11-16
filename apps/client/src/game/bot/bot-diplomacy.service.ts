@@ -19,7 +19,7 @@ function weakestReachable(bot: Bot, state: GameState): EmpireId | null {
     const other = state.empires[id];
     if (!other || !other.alive || isProtected(state, bot.empire, id)) continue;
     if (getRelation(state, bot.empire, id).status === 'war') continue;
-    const strength = populationOf(state, id) + other.hexCount;
+    const strength = populationOf(state, id) + other.tileCount;
     if (strength >= bestStrength) continue;
     best = id;
     bestStrength = strength;
@@ -38,7 +38,7 @@ function warTarget(bot: Bot, state: GameState, empire: Empire, aggression: numbe
   const rate = idle ? BOT_TUNING.idleWarChancePerSecond : aggression * aggression * BOT_TUNING.warChancePerSecond;
   if (!chance(bot.rng, rate * state.config.bot.tickSeconds)) return null;
 
-  const ourStrength = populationOf(state, bot.empire) + empire.hexCount;
+  const ourStrength = populationOf(state, bot.empire) + empire.tileCount;
   const required = idle ? BOT_TUNING.idleWarSuperiority : BOT_TUNING.warSuperiorityBase - aggression;
   let best: EmpireId | null = null;
   let bestStrength = Infinity;
@@ -46,7 +46,7 @@ function warTarget(bot: Bot, state: GameState, empire: Empire, aggression: numbe
     const other = state.empires[id];
     if (!other || !other.alive) continue;
     if (getRelation(state, bot.empire, id).status === 'war' || isProtected(state, bot.empire, id)) continue;
-    const strength = populationOf(state, id) + other.hexCount;
+    const strength = populationOf(state, id) + other.tileCount;
     if (ourStrength < strength * required || strength >= bestStrength) continue;
     best = id;
     bestStrength = strength;

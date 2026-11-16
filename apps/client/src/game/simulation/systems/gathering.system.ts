@@ -1,17 +1,17 @@
 import { markTile } from '../../map/world-index.service';
 import type { GameState } from '../../state/state.types';
+import type { Tile, Terrain } from '../../map/map.types';
 import type { EmpireId } from '../../empire/empire.types';
-import type { HexCell, Terrain } from '../../map/map.types';
 import { refillUnlimited } from '../../empire/empire.service';
 import type { Gatherer } from '../../building/building.types';
 import { lerp } from '@the-big-war/game-engine/math/math.service';
 import { GATHERED_TERRAIN } from '../../building/building.constants';
 import { allBuildingCells, ownedCells } from '../../map/world-index.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { resolveModifier } from '@the-big-war/game-engine/modifier/modifier.service';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { distance, gridAt } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
-type ResourceCache = Map<string, readonly HexCell[]>;
+type ResourceCache = Map<string, readonly Tile[]>;
 
 export function stepGathering(state: GameState, dt: number): void {
   const gather = state.config.gather;
@@ -23,7 +23,7 @@ export function stepGathering(state: GameState, dt: number): void {
     if (!terrain) continue;
     const empire = state.empires[cell.owner];
     if (!empire || !empire.alive) continue;
-    const home = { q: cell.q, r: cell.r };
+    const home = { x: cell.x, y: cell.y };
     const goldPerLoad = terrain === 'ore' ? gather.oreGoldPerLoad : gather.goldPerLoad;
     while (building.gatherers.length < gather.workersPerBuilding) {
       building.gatherers.push({ pos: home, target: null, phase: 'idle', progress: 0, duration: 0 });
@@ -41,7 +41,7 @@ function stepGatherer(
   state: GameState,
   resources: ResourceCache,
   gatherer: Gatherer,
-  home: Axial,
+  home: TileCoord,
   owner: EmpireId,
   terrain: Terrain,
   dt: number,
@@ -54,14 +54,14 @@ function stepGatherer(
       return 0;
     }
     gatherer.target = target;
-    startLeg(gatherer, 'outbound', distance(home, target) * gather.walkSecondsPerHex);
+    startLeg(gatherer, 'outbound', distance(home, target) * gather.walkSecondsPerTile);
   }
 
   gatherer.progress += dt;
   const target = gatherer.target!;
   const t = gatherer.duration > 0 ? Math.min(1, gatherer.progress / gatherer.duration) : 1;
-  if (gatherer.phase === 'outbound') gatherer.pos = lerpHex(home, target, t);
-  else if (gatherer.phase === 'returning') gatherer.pos = lerpHex(target, home, t);
+  if (gatherer.phase === 'outbound') gatherer.pos = lerpTile(home, target, t);
+  else if (gatherer.phase === 'returning') gatherer.pos = lerpTile(target, home, t);
   if (gatherer.progress < gatherer.duration) return 0;
 
   switch (gatherer.phase) {
@@ -81,7 +81,7 @@ function stepGatherer(
         return 0;
       }
       harvest(state, cell);
-      startLeg(gatherer, 'returning', distance(home, target) * gather.walkSecondsPerHex);
+      startLeg(gatherer, 'returning', distance(home, target) * gather.walkSecondsPerTile);
       return 0;
     }
     case 'returning':
@@ -100,7 +100,7 @@ function startLeg(gatherer: Gatherer, phase: Gatherer['phase'], duration: number
   gatherer.duration = duration;
 }
 
-function harvest(state: GameState, cell: HexCell): void {
+function harvest(state: GameState, cell: Tile): void {
   cell.harvested = (cell.harvested ?? 0) + 1;
   markTile(state, cell);
   const loads = cell.terrain === 'ore' ? state.config.gather.oreLoadsPerTile : state.config.gather.loadsPerTile;
@@ -109,7 +109,7 @@ function harvest(state: GameState, cell: HexCell): void {
   cell.harvested = 0;
 }
 
-function resourcesOf(state: GameState, resources: ResourceCache, owner: EmpireId, terrain: Terrain): readonly HexCell[] {
+function resourcesOf(state: GameState, resources: ResourceCache, owner: EmpireId, terrain: Terrain): readonly Tile[] {
   const key = `${owner}:${terrain}`;
   let cells = resources.get(key);
   if (!cells) {
@@ -119,20 +119,20 @@ function resourcesOf(state: GameState, resources: ResourceCache, owner: EmpireId
   return cells;
 }
 
-function nearestResource(cells: readonly HexCell[], home: Axial, terrain: Terrain): Axial | null {
-  let best: Axial | null = null;
+function nearestResource(cells: readonly Tile[], home: TileCoord, terrain: Terrain): TileCoord | null {
+  let best: TileCoord | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const cell of cells) {
     if (cell.terrain !== terrain || cell.building) continue;
     const d = distance(home, cell);
     if (d < bestDistance) {
-      best = { q: cell.q, r: cell.r };
+      best = { x: cell.x, y: cell.y };
       bestDistance = d;
     }
   }
   return best;
 }
 
-function lerpHex(a: Axial, b: Axial, t: number): Axial {
-  return { q: lerp(a.q, b.q, t), r: lerp(a.r, b.r, t) };
+function lerpTile(a: TileCoord, b: TileCoord, t: number): TileCoord {
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) };
 }

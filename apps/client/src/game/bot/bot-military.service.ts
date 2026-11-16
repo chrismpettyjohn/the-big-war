@@ -20,11 +20,11 @@ export function fleetCommands(bot: Bot, state: GameState, empire: Empire): Comma
     fleet.length < ports.length * BOT_TUNING.battleshipsPerPort &&
     empire.gold >= state.config.ship.battleshipCost * BOT_TUNING.battleshipGoldMargin
   ) {
-    commands.push({ type: 'BuildShip', empire: bot.empire, hex: { q: port.q, r: port.r } });
+    commands.push({ type: 'BuildShip', empire: bot.empire, tile: { x: port.x, y: port.y } });
   }
   const idle = fleet.find(ship => ship.next === null && ship.pathAt >= ship.path.length);
   if (!idle || !chance(bot.rng, BOT_TUNING.fleetOrderChance)) return commands;
-  const body = state.map.waterBody[gridIndex(state.grid, idle.pos.q, idle.pos.r)]!;
+  const body = state.map.waterBody[gridIndex(state.grid, idle.pos.x, idle.pos.y)]!;
   const target = hostileWaters(state, bot.empire, body);
   if (target) commands.push({ type: 'OrderShip', empire: bot.empire, ship: idle.id, target });
   return commands;

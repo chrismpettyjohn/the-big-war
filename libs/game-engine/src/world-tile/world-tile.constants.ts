@@ -1,8 +1,8 @@
-import type { Axial } from './world-tile.types';
+import type { TileCoord } from './world-tile.types';
 
-export const DIRECTIONS: readonly Axial[] = [
-  { q: 1, r: 0 },
-  { q: 0, r: -1 },
-  { q: -1, r: 0 },
-  { q: 0, r: 1 },
+export const DIRECTIONS: readonly TileCoord[] = [
+  { x: 1, y: 0 },
+  { x: 0, y: -1 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
 ];

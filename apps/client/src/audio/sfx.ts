@@ -125,7 +125,7 @@ export const SFX: Readonly<Record<SoundId, (target: SfxTarget) => void>> = {
     noise(t, { filter: 'lowpass', hz: 700, seconds: 0.65, gain: 0.4 });
   },
   capture: t => tone(t, { type: 'triangle', from: 520, to: 700, seconds: 0.1, gain: 0.07 }),
-  hexLost: t => tone(t, { type: 'triangle', from: 300, to: 190, seconds: 0.18, gain: 0.1 }),
+  tileLost: t => tone(t, { type: 'triangle', from: 300, to: 190, seconds: 0.18, gain: 0.1 }),
   battle: t => {
     [0, 0.16, 0.32, 0.5].forEach(at => {
       for (const hz of [466, 470, 622]) tone(t, { type: 'sawtooth', from: hz, at, seconds: at === 0.5 ? 0.5 : 0.13, gain: 0.09 });

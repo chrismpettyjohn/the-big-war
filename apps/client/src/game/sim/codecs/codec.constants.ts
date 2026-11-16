@@ -9,5 +9,5 @@ export const BUILDING_STRIDE = 11;
 export const GATHERER_STRIDE = 7;
 export const UNIT_STRIDE = 23;
 
-export const ECONOMY_FIELDS = ['gold', 'science', 'civilians', 'goldBalance', 'scienceBalance', 'civilianBalance', 'hexCount'] as const;
+export const ECONOMY_FIELDS = ['gold', 'science', 'civilians', 'goldBalance', 'scienceBalance', 'civilianBalance', 'tileCount'] as const;
 export const ECONOMY_STRIDE = ECONOMY_FIELDS.length + 1;

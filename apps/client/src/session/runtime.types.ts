@@ -2,7 +2,7 @@ import type { Accessor } from 'solid-js';
 import type { Controllers } from './controllers';
 import type { WorldRenderer } from '../render/world';
 import type { ClientStore } from '../game/store/store.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export interface MatchRuntimeOptions {
   readonly store: ClientStore;
@@ -30,7 +30,7 @@ export interface MatchRuntime {
   centreOnEmpire(empire: number): void;
   fillScreenFromLeft(): void;
   
-  centreOnHex(hex: Axial): void;
+  centreOnTile(tile: TileCoord): void;
 
   resetCamera(): void;
 }

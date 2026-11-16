@@ -3,7 +3,7 @@ import type { GameState } from '../../state/state.types';
 import { isFinishedPort, launchTransport, planLanding } from '../../ship/ship.service';
 import { gridAt, gridIndex } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
-const BOARD_RADIUS_HEXES = 2.5;
+const BOARD_RADIUS_TILES = 2.5;
 const BOARD_CROWD = 10;
 const BOARD_QUORUM = 0.75;
 
@@ -26,14 +26,14 @@ function boardGroup(state: GameState, units: readonly Unit[]): void {
     cancel(units);
     return;
   }
-  const size = state.config.map.hexSize;
-  const reach = size * BOARD_RADIUS_HEXES * Math.max(1, Math.sqrt(units.length / BOARD_CROWD));
-  const px = (port.q + 0.5) * size;
-  const py = (port.r + 0.5) * size;
+  const size = state.config.map.tileSize;
+  const reach = size * BOARD_RADIUS_TILES * Math.max(1, Math.sqrt(units.length / BOARD_CROWD));
+  const px = (port.x + 0.5) * size;
+  const py = (port.y + 0.5) * size;
   const ready = units.filter(unit => Math.hypot(unit.x - px, unit.y - py) <= reach);
   if (ready.length === 0 || ready.length < Math.ceil(units.length * BOARD_QUORUM)) return;
 
-  const landmass = state.map.landmass[gridIndex(state.grid, dock.q, dock.r)]!;
+  const landmass = state.map.landmass[gridIndex(state.grid, dock.x, dock.y)]!;
   const owner = gridAt(state.grid, focus)?.owner;
   if (owner === undefined) {
     cancel(units);

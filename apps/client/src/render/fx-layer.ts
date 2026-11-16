@@ -1,14 +1,14 @@
 import { Container, Graphics } from 'pixi.js';
 import { ACCENT_COLOR, DANGER_COLOR } from './theme';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
-import { axialToPixel, cornerPoints } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import { tileToPixel, cornerPoints } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 export type FxKind = 'cannonPuff' | 'captureFlash' | 'eliminationFade';
 
 interface Fx {
   readonly object: Graphics;
   kind: FxKind;
-  hex: Axial;
+  tile: TileCoord;
   
   size: number;
   age: number;
@@ -36,7 +36,7 @@ export class FxLayer {
     this.container.eventMode = 'none';
   }
 
-  spawn(kind: FxKind, hex: Axial, hexSize: number, color?: number): void {
+  spawn(kind: FxKind, tile: TileCoord, tileSize: number, color?: number): void {
     if (this.active.length >= MAX_EFFECTS) return;
     const object = this.free.pop() ?? new Graphics();
     object.eventMode = 'none';
@@ -45,8 +45,8 @@ export class FxLayer {
     this.active.push({
       object,
       kind,
-      hex: { q: hex.q, r: hex.r },
-      size: hexSize,
+      tile: { x: tile.x, y: tile.y },
+      size: tileSize,
       age: 0,
       life: LIFETIMES[kind],
       color: color ?? defaultColor(kind),
@@ -84,7 +84,7 @@ export class FxLayer {
     const g = fx.object;
     const t = fx.age / fx.life; 
     g.clear();
-    const center = axialToPixel(fx.hex, fx.size);
+    const center = tileToPixel(fx.tile, fx.size);
     const alpha = 1 - t;
     switch (fx.kind) {
       case 'cannonPuff': {

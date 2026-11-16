@@ -45,10 +45,10 @@ describe('map generation', () => {
       for (let seed = 1; seed <= 12; seed++) {
         const state = world(preset, seed * 31);
         const { grid, map } = state;
-        const share = state.landHexCount / grid.cells.length;
+        const share = state.landTileCount / grid.cells.length;
         expect(share).toBeGreaterThan(0.15);
         expect(share).toBeLessThan(0.75);
-        expect(state.landHexCount).toBe(grid.cells.filter(cell => !isWater(cell.terrain)).length);
+        expect(state.landTileCount).toBe(grid.cells.filter(cell => !isWater(cell.terrain)).length);
 
         const contenders = state.empires.filter(empire => !empire.neutralState);
         const shores = contenders.map(empire => {
@@ -99,7 +99,7 @@ describe('map generation', () => {
       for (const cell of state.grid.cells) {
         if (!isWater(cell.terrain)) biomes.add(cell.biome);
         if (cell.terrain !== 'mountain') continue;
-        const near = neighbors(cell).some(hex => gridAt(state.grid, hex)?.terrain === 'mountain');
+        const near = neighbors(cell).some(tile => gridAt(state.grid, tile)?.terrain === 'mountain');
         if (cell.owner === -1) expect(near).toBe(true);
       }
     }

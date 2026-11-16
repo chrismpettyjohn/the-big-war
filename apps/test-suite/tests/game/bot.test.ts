@@ -8,10 +8,10 @@ import { createRng } from '@the-big-war/game-engine/rng/rng.service';
 import { unitsOf } from '@the-big-war/client/game/unit/unit.service';
 import type { Empire } from '@the-big-war/client/game/empire/empire.types';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
+import type { Tile, MapGrid } from '@the-big-war/client/game/map/map.types';
 import { dispatch } from '@the-big-war/client/game/commands/commands.service';
 import { step } from '@the-big-war/client/game/simulation/simulation.service';
 import type { GameConfig } from '@the-big-war/client/game/config/config.types';
-import type { HexCell, HexGrid } from '@the-big-war/client/game/map/map.types';
 import { NEUTRAL_OWNER } from '@the-big-war/client/game/empire/empire.constants';
 import type { Building } from '@the-big-war/client/game/building/building.types';
 import { createInitialState } from '@the-big-war/client/game/state/setup.service';
@@ -36,9 +36,9 @@ function tinyConfig(overrides: Partial<GameConfig> = {}): GameConfig {
 }
 
 function makeState(config: GameConfig = tinyConfig()): GameState {
-  const grid: HexGrid = makeGrid<HexCell>(config.map.width, config.map.height, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid: MapGrid = makeGrid<Tile>(config.map.width, config.map.height, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: 'plain',
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
@@ -66,7 +66,7 @@ function makeState(config: GameConfig = tinyConfig()): GameState {
     unitEvents: [],
     nextUnitEventId: 1,
     spawnSites: [],
-    landHexCount: grid.cells.length,
+    landTileCount: grid.cells.length,
     map: labelWorld(grid),
     elapsed: 0,
     tick: 0,
@@ -82,14 +82,14 @@ function makeState(config: GameConfig = tinyConfig()): GameState {
   };
   const strip = Math.floor(grid.width / empires.length);
   for (const cell of grid.cells) {
-    const owner = Math.floor(cell.q / strip);
+    const owner = Math.floor(cell.x / strip);
     setOwner(state, cell, owner >= 0 && owner < empires.length ? owner : NEUTRAL_OWNER);
   }
   for (const empire of empires) {
-    const q = Math.min(grid.width - 1, empire.id * strip);
-    setBuilding(state, gridAt(grid, { q, r: 0 })!, city(state));
+    const x = Math.min(grid.width - 1, empire.id * strip);
+    setBuilding(state, gridAt(grid, { x, y: 0 })!, city(state));
     recomputeEmpireBonuses(state, empire.id);
-    countHexes(state, empire.id);
+    countTiles(state, empire.id);
   }
   return state;
 }
@@ -98,10 +98,10 @@ function city(state: GameState, level = 1): Building {
   return { id: state.nextBuildingId++, kind: 'city', level, cooldown: 0, growth: 0, demolishAt: null, buildRemaining: 0, gatherers: [], shipBuild: 0, shellDamage: 0 };
 }
 
-function countHexes(state: GameState, empireId: number): void {
+function countTiles(state: GameState, empireId: number): void {
   let count = 0;
   for (const cell of state.grid.cells) if (cell.owner === empireId) count += 1;
-  state.empires[empireId]!.hexCount = count;
+  state.empires[empireId]!.tileCount = count;
 }
 
 function clone(state: GameState): string {
@@ -439,7 +439,7 @@ describe('bot economy from the real start', () => {
 
   test('bots build an economy, raise armies and expand within five minutes', () => {
     const state = matchState(4);
-    const start = state.empires.map(empire => empire.hexCount);
+    const start = state.empires.map(empire => empire.tileCount);
     const bots = state.empires.map(empire => createBot({ empire: empire.id, seed: 1337, difficulty: 0.5 }));
     playMatch(state, bots, 300);
     const developed = state.empires.filter(empire => {
@@ -449,7 +449,7 @@ describe('bot economy from the real start', () => {
     expect(developed.length).toBeGreaterThanOrEqual(3);
     const armed = state.empires.filter(empire => unitsOf(state, empire.id).length > 0);
     expect(armed.length).toBeGreaterThanOrEqual(3);
-    const claimed = state.empires.reduce((sum, empire) => sum + empire.hexCount, 0);
+    const claimed = state.empires.reduce((sum, empire) => sum + empire.tileCount, 0);
     const started = start.reduce((sum, count) => sum + count, 0);
     expect(claimed).toBeGreaterThan(started * 4);
   }, 120_000);
@@ -461,7 +461,7 @@ describe('bot economy from the real start', () => {
       createBot({ empire: 1, seed: 1337, difficulty: 0.2 }),
     ];
     playMatch(state, bots, 600);
-    expect(state.empires[0]!.hexCount).toBeGreaterThan(state.empires[1]!.hexCount);
+    expect(state.empires[0]!.tileCount).toBeGreaterThan(state.empires[1]!.tileCount);
     expect(unitsOf(state, 0).length).toBeGreaterThan(unitsOf(state, 1).length);
   }, 120_000);
 });

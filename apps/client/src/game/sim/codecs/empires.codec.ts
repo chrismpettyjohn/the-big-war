@@ -4,7 +4,7 @@ import type { Empire, EmpiresSlice } from '../../empire/empire.types';
 import type { EmpiresPatch, FrameChanges, SimShadow } from '../sim.types';
 
 function profilePrint(empire: Empire): string {
-  const { gold: _gold, science: _science, civilians: _civilians, goldBalance: _gb, scienceBalance: _sb, civilianBalance: _cb, hexCount: _hc, ...profile } = empire;
+  const { gold: _gold, science: _science, civilians: _civilians, goldBalance: _gb, scienceBalance: _sb, civilianBalance: _cb, tileCount: _hc, ...profile } = empire;
   return JSON.stringify(profile);
 }
 

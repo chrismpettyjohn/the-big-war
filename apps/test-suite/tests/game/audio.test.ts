@@ -6,7 +6,7 @@ import { composeSweep, djCutoffs } from '../../../client/src/audio/dj-filter';
 import { barSeconds, composeBar, harmonicCents, midiToHz, MOOD_SCORES, nextBar, sourness } from '../../../client/src/audio/soundtrack';
 
 const snapshot = (patch: Partial<MatchSnapshot> = {}): MatchSnapshot => ({
-  hexes: 10,
+  tiles: 10,
   research: 0,
   offers: 0,
   playerFronts: 0,
@@ -24,9 +24,9 @@ describe('diffSounds', () => {
   });
 
   test('reports territory, research, diplomacy and battle changes', () => {
-    const next = snapshot({ hexes: 11, research: 1, offers: 1, playerFronts: 1, aliveEmpires: 3 });
+    const next = snapshot({ tiles: 11, research: 1, offers: 1, playerFronts: 1, aliveEmpires: 3 });
     expect(diffSounds(snapshot(), next)).toEqual(['capture', 'research', 'offer', 'battle', 'elimination']);
-    expect(diffSounds(snapshot(), snapshot({ hexes: 9 }))).toEqual(['hexLost']);
+    expect(diffSounds(snapshot(), snapshot({ tiles: 9 }))).toEqual(['tileLost']);
   });
 
   test('soldiers scream only when troops die on a front that is still open', () => {

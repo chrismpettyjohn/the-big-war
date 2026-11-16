@@ -1,7 +1,7 @@
 import type { Unit } from '../unit/unit.types';
 import type { EmpireId } from '../empire/empire.types';
 import type { BuildingId } from '../building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export type ShipId = number;
 
@@ -15,8 +15,8 @@ export interface Ship {
 
   hp: number;
 
-  pos: Axial;
-  next: Axial | null;
+  pos: TileCoord;
+  next: TileCoord | null;
   progress: number;
 
   path: number[];
@@ -25,10 +25,10 @@ export interface Ship {
   cooldown: number;
 
   cargo: Unit[];
-  beach: Axial | null;
-  focus: Axial | null;
+  beach: TileCoord | null;
+  focus: TileCoord | null;
 
-  destination: Axial | null;
+  destination: TileCoord | null;
   routeTiles: number;
 }
 
@@ -40,14 +40,14 @@ export interface CoastTile {
 
 export interface SeaIndex {
   readonly regionOf: Int32Array;
-  readonly centres: readonly Axial[];
+  readonly centres: readonly TileCoord[];
   readonly links: readonly (readonly number[])[];
   readonly coastByBody: ReadonlyMap<number, readonly CoastTile[]>;
   readonly coastByLandmass: ReadonlyMap<number, readonly CoastTile[]>;
 }
 
 export interface LandingPlan {
-  readonly port: Axial;
+  readonly port: TileCoord;
   readonly coast: CoastTile;
   readonly route: number[];
 }

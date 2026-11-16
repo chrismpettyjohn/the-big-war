@@ -1,6 +1,6 @@
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { EmpireId } from '../empire/empire.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export type BuildingId = number;
 
@@ -22,8 +22,8 @@ export type BuildingKind =
 export type GathererPhase = 'idle' | 'outbound' | 'working' | 'returning';
 
 export interface Gatherer {
-  pos: Axial;
-  target: Axial | null;
+  pos: TileCoord;
+  target: TileCoord | null;
   phase: GathererPhase;
 
   progress: number;
@@ -37,7 +37,7 @@ export interface Walker {
   readonly empire: EmpireId;
   readonly path: readonly number[];
 
-  pos: Axial;
+  pos: TileCoord;
   phase: WalkerPhase;
   leg: number;
   progress: number;
@@ -65,8 +65,8 @@ export interface Building {
 }
 
 export interface OwnedBuilding {
-  readonly hex: Axial;
-  readonly cell: HexCell;
+  readonly tile: TileCoord;
+  readonly cell: Tile;
   readonly building: Building;
 }
 

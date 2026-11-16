@@ -1,5 +1,5 @@
 import { isWater } from './terrain.service';
-import type { HexGrid, WorldLabels } from './map.types';
+import type { MapGrid, WorldLabels } from './map.types';
 
 export interface FloodResult {
   readonly labels: Int32Array;
@@ -7,10 +7,10 @@ export interface FloodResult {
 }
 
 export function neighbourIndices(at: number, width: number, height: number, out: Int32Array): number {
-  const q = at % width;
+  const x = at % width;
   let count = 0;
-  if (q > 0) out[count++] = at - 1;
-  if (q < width - 1) out[count++] = at + 1;
+  if (x > 0) out[count++] = at - 1;
+  if (x < width - 1) out[count++] = at + 1;
   if (at >= width) out[count++] = at - width;
   if (at < width * (height - 1)) out[count++] = at + width;
   return count;
@@ -45,7 +45,7 @@ export function flood(width: number, height: number, member: (at: number) => boo
   return { labels, sizes };
 }
 
-export function labelWorld(grid: HexGrid, fords?: Uint8Array): WorldLabels {
+export function labelWorld(grid: MapGrid, fords?: Uint8Array): WorldLabels {
   const { cells, width, height } = grid;
   const land = flood(width, height, at => !isWater(cells[at]!.terrain));
   const water = flood(width, height, at => isWater(cells[at]!.terrain) || fords?.[at] === 1);

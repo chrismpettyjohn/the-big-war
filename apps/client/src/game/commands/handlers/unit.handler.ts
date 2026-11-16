@@ -8,21 +8,21 @@ import type { Unit, UnitOrder } from '../../unit/unit.types';
 import { NEUTRAL_OWNER } from '../../empire/empire.constants';
 import { canAttack, declareWar } from '../../diplomacy/diplomacy.service';
 import { ok, fail } from '@the-big-war/game-engine/commands/command.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { ownTrench, trenchOccupants, trenchSlot } from '../../trench/trench.service';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { gridAt, gridIndex } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import type { CancelUnitCommand, OrderUnitsCommand, TrainUnitCommand } from '../commands.types';
 import { applyOrder, cellAtPixel, orderGroup, populationCap, populationOf, unitStats } from '../../unit/unit.service';
 
 export const handleTrainUnit = withLiveEmpire<TrainUnitCommand>((state, command, empire) => {
-  const cell = gridAt(state.grid, command.hex);
+  const cell = gridAt(state.grid, command.tile);
   const building = cell?.building;
   const stats = unitStats(command.kind);
   if (!cell || !building || cell.owner !== command.empire) return fail(command.type, 'invalid_target');
   if (building.kind !== stats.producer || building.buildRemaining > 0 || building.demolishAt !== null) {
     return fail(command.type, 'invalid_target');
   }
-  const at = gridIndex(state.grid, cell.q, cell.r);
+  const at = gridIndex(state.grid, cell.x, cell.y);
   let line = state.production.find(item => item.at === at && item.building === building.id);
   if (line && line.queue.length >= UNIT_TUNING.maxQueue) return fail(command.type, 'queue_full');
   if (empire.gold < stats.gold) return fail(command.type, 'insufficient_gold');
@@ -41,9 +41,9 @@ export const handleTrainUnit = withLiveEmpire<TrainUnitCommand>((state, command,
 });
 
 export const handleCancelUnit = withLiveEmpire<CancelUnitCommand>((state, command, empire) => {
-  const cell = gridAt(state.grid, command.hex);
+  const cell = gridAt(state.grid, command.tile);
   if (!cell || cell.owner !== command.empire) return fail(command.type, 'invalid_target');
-  const at = gridIndex(state.grid, cell.q, cell.r);
+  const at = gridIndex(state.grid, cell.x, cell.y);
   const line = state.production.find(item => item.at === at && item.empire === command.empire);
   const kind = line?.queue.pop();
   if (!line || !kind) return fail(command.type, 'invalid_target');
@@ -126,14 +126,14 @@ function stationInTrench(state: GameState, empire: EmpireId, units: readonly Uni
 }
 
 interface Voyage {
-  readonly focus: Axial;
+  readonly focus: TileCoord;
   readonly owner: EmpireId;
   readonly landmass: number;
 }
 
 function landmassAt(state: GameState, x: number, y: number): number | null {
   const cell = cellAtPixel(state, x, y);
-  return cell ? state.map.landmass[gridIndex(state.grid, cell.q, cell.r)]! : null;
+  return cell ? state.map.landmass[gridIndex(state.grid, cell.x, cell.y)]! : null;
 }
 
 function overseas(state: GameState, units: readonly Unit[], order: { readonly x: number; readonly y: number }): Voyage | null {
@@ -142,15 +142,15 @@ function overseas(state: GameState, units: readonly Unit[], order: { readonly x:
   const home = landmassAt(state, units[0]!.x, units[0]!.y);
   const away = landmassAt(state, order.x, order.y);
   if (home === null || away === null || home === away) return null;
-  return { focus: { q: cell.q, r: cell.r }, owner: cell.owner, landmass: home };
+  return { focus: { x: cell.x, y: cell.y }, owner: cell.owner, landmass: home };
 }
 
-function embark(state: GameState, units: readonly Unit[], port: Axial, focus: Axial): void {
+function embark(state: GameState, units: readonly Unit[], port: TileCoord, focus: TileCoord): void {
   const group = Math.min(...units.map(unit => unit.id));
   for (const unit of units) unit.boarding = { group, port, focus };
-  const size = state.config.map.hexSize;
-  const x = (port.q + 0.5) * size;
-  const y = (port.r + 0.5) * size;
+  const size = state.config.map.tileSize;
+  const x = (port.x + 0.5) * size;
+  const y = (port.y + 0.5) * size;
   orderGroup(units, x, y, 'amove', 'column');
   for (const unit of units) {
     unit.tx = x;

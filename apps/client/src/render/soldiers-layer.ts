@@ -1,12 +1,12 @@
 import { ownerColor } from './theme';
+import type { Tile } from '../game/map/map.types';
 import type { SoldierFrame } from './pixel-sprites';
 import { Container, Sprite, Texture } from 'pixi.js';
-import type { HexCell } from '../game/map/map.types';
 import type { GameState } from '../game/state/state.types';
-import { DETAIL_TILE_PX, type HexRange } from './terrain-layer';
 import type { WorldIndex } from '../game/map/world-index.types';
+import { DETAIL_TILE_PX, type TileRange } from './terrain-layer';
 import { SOLDIER_SIZE, SOLDIER_SPRITES, SPRITE_PALETTE } from './pixel-sprites';
-import { axialToPixel } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import { tileToPixel } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 const ATTACK_CYCLE = 0.6;
 const MARCH_CYCLE = 0.5;
@@ -20,7 +20,7 @@ export class SoldiersLayer {
   private readonly textures = new Map<string, Texture>();
   private readonly pool: Sprite[] = [];
   private used = 0;
-  private gatherers: HexCell[] = [];
+  private gatherers: Tile[] = [];
   private index: WorldIndex | null = null;
   private frame = 0;
 
@@ -29,13 +29,13 @@ export class SoldiersLayer {
     this.container.eventMode = 'none';
   }
 
-  draw(state: GameState, hexSize: number, range: HexRange | null, tilePx: number): void {
+  draw(state: GameState, tileSize: number, range: TileRange | null, tilePx: number): void {
     this.used = 0;
     this.refreshBusyCells(state);
     if (range) {
       if (tilePx >= DETAIL_TILE_PX) {
-        this.drawGatherers(hexSize, state.elapsed, range);
-        this.drawWalkers(state, hexSize, range);
+        this.drawGatherers(tileSize, state.elapsed, range);
+        this.drawWalkers(state, tileSize, range);
       }
     }
     for (let i = this.used; i < this.pool.length; i++) this.pool[i]!.visible = false;
@@ -62,42 +62,42 @@ export class SoldiersLayer {
     this.textures.clear();
   }
 
-  private drawGatherers(hexSize: number, elapsed: number, range: HexRange): void {
-    const pixel = (hexSize * GATHERER_SCALE) / SOLDIER_SIZE;
+  private drawGatherers(tileSize: number, elapsed: number, range: TileRange): void {
+    const pixel = (tileSize * GATHERER_SCALE) / SOLDIER_SIZE;
     for (const cell of this.gatherers) {
       const building = cell.building;
       if (!building || building.gatherers.length === 0 || !inRange(cell, range)) continue;
       building.gatherers.forEach((gatherer, i) => {
         if (gatherer.phase === 'idle') return;
-        const at = axialToPixel(gatherer.pos, hexSize);
+        const at = tileToPixel(gatherer.pos, tileSize);
         const phase = elapsed + i * 0.29;
         let frame: SoldierFrame;
         if (gatherer.phase === 'working') frame = Math.floor(phase / ATTACK_CYCLE) % 2 === 0 ? 'windup' : 'strike';
         else frame = Math.floor(phase / (MARCH_CYCLE / 2)) % 2 === 0 ? 'step' : 'idle';
-        const toward = gatherer.phase === 'returning' ? cell.q - gatherer.pos.q : (gatherer.target?.q ?? cell.q) - cell.q;
+        const toward = gatherer.phase === 'returning' ? cell.x - gatherer.pos.x : (gatherer.target?.x ?? cell.x) - cell.x;
         const sprite = this.acquire();
         sprite.texture = this.texture(GATHERER_COLOR, frame);
         sprite.scale.set(toward < 0 ? -pixel : pixel, pixel);
-        const offset = (i - (building.gatherers.length - 1) / 2) * hexSize * 0.25;
-        sprite.position.set(at.x + offset, at.y + hexSize * 0.1);
+        const offset = (i - (building.gatherers.length - 1) / 2) * tileSize * 0.25;
+        sprite.position.set(at.x + offset, at.y + tileSize * 0.1);
         sprite.zIndex = sprite.position.y;
       });
     }
   }
 
-  private drawWalkers(state: GameState, hexSize: number, range: HexRange): void {
-    const pixel = (hexSize * GATHERER_SCALE) / SOLDIER_SIZE;
+  private drawWalkers(state: GameState, tileSize: number, range: TileRange): void {
+    const pixel = (tileSize * GATHERER_SCALE) / SOLDIER_SIZE;
     state.walkers.forEach((walker, i) => {
       if (!inRange(walker.pos, range)) return;
       const phase = state.elapsed + i * 0.29;
       let frame: SoldierFrame;
       if (walker.phase === 'building') frame = Math.floor(phase / ATTACK_CYCLE) % 2 === 0 ? 'windup' : 'strike';
       else frame = Math.floor(phase / (MARCH_CYCLE / 2)) % 2 === 0 ? 'step' : 'idle';
-      const at = axialToPixel(walker.pos, hexSize);
+      const at = tileToPixel(walker.pos, tileSize);
       const sprite = this.acquire();
       sprite.texture = this.texture(ownerColor(walker.empire), frame);
       sprite.scale.set(pixel, pixel);
-      sprite.position.set(at.x, at.y + hexSize * 0.3);
+      sprite.position.set(at.x, at.y + tileSize * 0.3);
       sprite.zIndex = sprite.position.y;
     });
   }
@@ -143,7 +143,7 @@ export class SoldiersLayer {
   }
 }
 
-function inRange(hex: { readonly q: number; readonly r: number }, range: HexRange): boolean {
-  return hex.q >= range.minQ && hex.q <= range.maxQ && hex.r >= range.minR && hex.r <= range.maxR;
+function inRange(tile: { readonly x: number; readonly y: number }, range: TileRange): boolean {
+  return tile.x >= range.minX && tile.x <= range.maxX && tile.y >= range.minY && tile.y <= range.maxY;
 }
 

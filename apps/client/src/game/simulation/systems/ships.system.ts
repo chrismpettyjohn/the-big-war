@@ -1,5 +1,5 @@
+import type { Tile } from '../../map/map.types';
 import type { Ship } from '../../ship/ship.types';
-import type { HexCell } from '../../map/map.types';
 import type { GameState } from '../../state/state.types';
 import { findSeaRoute } from '../../ship/sea-route.service';
 import { portWaterBody } from '../../map/port-site.service';
@@ -94,9 +94,9 @@ function disembark(state: GameState, ship: Ship): void {
   const hostileBeach = beach.owner !== NEUTRAL_OWNER && beach.owner !== ship.empire;
   const blocked = hostileBeach && !canAttack(state, ship.empire, beach.owner).allowed;
   if (hostileBeach && !blocked) declareWar(state, ship.empire, beach.owner);
-  const size = state.config.map.hexSize;
-  const x = (beach.q + 0.5) * size;
-  const y = (beach.r + 0.5) * size;
+  const size = state.config.map.tileSize;
+  const x = (beach.x + 0.5) * size;
+  const y = (beach.y + 0.5) * size;
   for (const unit of units) {
     unit.x = x;
     unit.y = y;
@@ -106,7 +106,7 @@ function disembark(state: GameState, ship: Ship): void {
     unit.gy = y;
     state.units.push(unit);
   }
-  if (!blocked) orderGroup(units, (focus.q + 0.5) * size, (focus.r + 0.5) * size, 'amove', 'wedge');
+  if (!blocked) orderGroup(units, (focus.x + 0.5) * size, (focus.y + 0.5) * size, 'amove', 'wedge');
 }
 
 function settleTrade(state: GameState, ship: Ship): void {
@@ -148,13 +148,13 @@ function pickShip(state: GameState, ship: Ship, range: number): Ship | null {
 }
 
 function distance2(a: Ship, b: Ship): number {
-  return Math.abs(a.pos.q - b.pos.q) + Math.abs(a.pos.r - b.pos.r);
+  return Math.abs(a.pos.x - b.pos.x) + Math.abs(a.pos.y - b.pos.y);
 }
 
 function shellCoast(state: GameState, ship: Ship, range: number): boolean {
-  let best: HexCell | null = null;
-  for (const hex of area(ship.pos, range)) {
-    const cell = gridAt(state.grid, hex);
+  let best: Tile | null = null;
+  for (const tile of area(ship.pos, range)) {
+    const cell = gridAt(state.grid, tile);
     if (!cell || cell.owner === NEUTRAL_OWNER || !atWar(state, ship.empire, cell.owner)) continue;
     if (!best || (cell.building && !best.building)) best = cell;
     if (best.building) break;

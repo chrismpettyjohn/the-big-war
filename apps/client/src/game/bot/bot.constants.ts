@@ -27,7 +27,7 @@ export const BOT_TUNING = {
   tilesPerBuildingLimit: 25,
   hardDifficulty: 0.65,
   easyDifficulty: 0.35,
-  threatRadiusHexes: 3,
+  threatRadiusTiles: 3,
   retreatHealth: 0.3,
   civilianGuard: 0.75,
   threatArmyShare: 0.75,

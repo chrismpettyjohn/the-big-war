@@ -10,15 +10,15 @@ import type { EmpireId } from '../game/empire/empire.types';
 import { isNavigable } from '../game/ship/sea-route.service';
 import { shipById, shipsNear } from '../game/ship/ship.service';
 import type { BuildingKind } from '../game/building/building.types';
-import type { Axial, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { Command, CommandError, CommandResult } from '../game/commands/commands.types';
+import type { TileCoord, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type {
   CommandNotice,
   ControllerDeps,
   Controllers,
   Tool,
 } from './controllers.types';
-import { distance, gridAt, gridIndex, pixelToHex } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import { distance, gridAt, gridIndex, pixelToTile } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 export type * from './controllers.types';
 
@@ -30,8 +30,8 @@ const SHIFTED_DIGITS: Readonly<Record<string, string>> = { '!': '1', '@': '2', '
 
 export function createControllers(deps: ControllerDeps): Controllers {
   const { store } = deps;
-  const [selectedHex, setSelectedHex] = createSignal<Axial | null>(null);
-  const [hoverHex, setHoverHex] = createSignal<Axial | null>(null);
+  const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null);
+  const [hoverTile, setHoverTile] = createSignal<TileCoord | null>(null);
   const [tool, setToolSignal] = createSignal<Tool>({ kind: 'idle' });
   const [selectedShip, setSelectedShip] = createSignal<ShipId | null>(null);
   const [notices, setNotices] = createSignal<readonly CommandNotice[]>([]);
@@ -74,23 +74,23 @@ export function createControllers(deps: ControllerDeps): Controllers {
     });
   };
 
-  const hexAtScreen = (at: Pixel): Axial | null => deps.screenToHex(at);
+  const tileAtScreen = (at: Pixel): TileCoord | null => deps.screenToTile(at);
 
   const units = createUnitControls({ store, run, view: deps.view, ping: deps.ping });
 
-  const placeBuilding = (hex: Axial, building: BuildingKind) => {
-    run({ type: 'PlaceBuilding', empire: player(), hex, kind: building });
+  const placeBuilding = (tile: TileCoord, building: BuildingKind) => {
+    run({ type: 'PlaceBuilding', empire: player(), tile, kind: building });
   };
 
-  const fireCannon = (from: Axial, target: Axial) => {
+  const fireCannon = (from: TileCoord, target: TileCoord) => {
     run({ type: 'FireCannon', empire: player(), from, target }, () => setToolSignal({ kind: 'idle' }));
   };
 
-  const tapShip = (hex: Axial): boolean => {
-    const onBuilding = !!gridAt(state().grid, hex)?.building;
+  const tapShip = (tile: TileCoord): boolean => {
+    const onBuilding = !!gridAt(state().grid, tile)?.building;
     const ship = onBuilding
       ? undefined
-      : shipsNear(state(), hex, SHIP_TAP_RADIUS).find(item => item.empire === player() && item.kind === 'battleship');
+      : shipsNear(state(), tile, SHIP_TAP_RADIUS).find(item => item.empire === player() && item.kind === 'battleship');
     if (ship) {
       setSelectedShip(ship.id);
       return true;
@@ -99,13 +99,13 @@ export function createControllers(deps: ControllerDeps): Controllers {
     if (selected === null) return false;
     setSelectedShip(null);
     if (!shipById(state(), selected)) return false;
-    if (!isNavigable(state().map, gridIndex(state().grid, hex.q, hex.r))) return false;
-    run({ type: 'OrderShip', empire: player(), ship: selected, target: hex }, () => setSelectedShip(selected));
+    if (!isNavigable(state().map, gridIndex(state().grid, tile.x, tile.y))) return false;
+    run({ type: 'OrderShip', empire: player(), ship: selected, target: tile }, () => setSelectedShip(selected));
     return true;
   };
 
-  const selectHex = (hex: Axial | null) => {
-    setSelectedHex(hex);
+  const selectTile = (tile: TileCoord | null) => {
+    setSelectedTile(tile);
   };
 
   const setTool = (next: Tool) => {
@@ -117,43 +117,43 @@ export function createControllers(deps: ControllerDeps): Controllers {
     if (tool().kind !== 'idle') setTool({ kind: 'idle' });
     else if (units.clear()) return;
     else {
-      setSelectedHex(null);
+      setSelectedTile(null);
       setSelectedShip(null);
     }
   };
 
   const tap = (at: Pixel, shift = false) => {
     units.closeMenu();
-    const hex = hexAtScreen(at);
-    if (!hex) {
-      setSelectedHex(null);
+    const tile = tileAtScreen(at);
+    if (!tile) {
+      setSelectedTile(null);
       return;
     }
 
     const active = tool();
     if (active.kind === 'place') {
-      placeBuilding(hex, active.building);
+      placeBuilding(tile, active.building);
       return;
     }
     if (active.kind === 'cannon') {
-      if (distance(active.from, hex) > state().config.cannon.range) {
+      if (distance(active.from, tile) > state().config.cannon.range) {
         notice('invalid_target');
         return;
       }
-      fireCannon(active.from, hex);
+      fireCannon(active.from, tile);
       return;
     }
     if (units.tap(deps.screenToWorld(at), shift)) return;
 
-    if (tapShip(hex)) return;
+    if (tapShip(tile)) return;
 
-    selectHex(hex);
+    selectTile(tile);
   };
 
   const secondary = (at: Pixel) => {
-    const hex = hexAtScreen(at);
-    if (!hex) return;
-    setSelectedHex(hex);
+    const tile = tileAtScreen(at);
+    if (!tile) return;
+    setSelectedTile(tile);
   };
 
   const key = (pressed: string, shift = false) => {
@@ -171,24 +171,24 @@ export function createControllers(deps: ControllerDeps): Controllers {
   };
 
   return {
-    selectedHex,
-    hoverHex,
+    selectedTile,
+    hoverTile,
     tool,
     notices,
     selectedShip,
     units,
-    selectHex,
+    selectTile,
     selectShip: setSelectedShip,
-    setHover: setHoverHex,
+    setHover: setHoverTile,
     setTool,
     cancelTool,
-    hexAtScreen,
+    tileAtScreen,
     tap,
-    dragOver: client => setHoverHex(deps.clientToHex(client)),
+    dragOver: client => setHoverTile(deps.clientToTile(client)),
     dropAt: client => {
       const active = tool();
-      const hex = deps.clientToHex(client);
-      if (active.kind === 'place' && hex) placeBuilding(hex, active.building);
+      const tile = deps.clientToTile(client);
+      if (active.kind === 'place' && tile) placeBuilding(tile, active.building);
     },
     secondary,
     key,
@@ -198,4 +198,4 @@ export function createControllers(deps: ControllerDeps): Controllers {
   };
 }
 
-export { pixelToHex };
+export { pixelToTile };

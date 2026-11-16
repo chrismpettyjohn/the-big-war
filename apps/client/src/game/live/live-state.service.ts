@@ -1,4 +1,4 @@
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { UnitKind } from '../unit/unit.types';
 import { UNIT_KINDS } from '../unit/unit.constants';
 import type { Empire } from '../empire/empire.types';
@@ -30,7 +30,7 @@ function matchFields(state: GameState): MatchFields {
     elapsed: state.elapsed,
     winner: state.winner,
     endReason: state.endReason,
-    landHexCount: state.landHexCount,
+    landTileCount: state.landTileCount,
     spawnSites: clone(state.spawnSites),
   };
 }
@@ -55,7 +55,7 @@ function populations(state: GameState): Record<number, number> {
 export function createLiveState(initial: GameState): LiveState {
   let raw = initial;
   const slices = createTriggerCache<LiveSlice>();
-  const tiles = createKeyedStores<number, HexCell>(at => raw.grid.cells[at] ?? null);
+  const tiles = createKeyedStores<number, Tile>(at => raw.grid.cells[at] ?? null);
   const units = createKeyedStores<number, Unit>(id => mirrorRoster(raw).get(id) ?? null);
   const lines = createKeyedStores<number, ProductionQueue>(building => raw.production.find(line => line.building === building) ?? null);
   const [match, setMatch] = createStore<MatchFields>(matchFields(raw));
@@ -100,8 +100,8 @@ export function createLiveState(initial: GameState): LiveState {
     get endReason() {
       return match.endReason;
     },
-    get landHexCount() {
-      return match.landHexCount;
+    get landTileCount() {
+      return match.landTileCount;
     },
     get spawnSites() {
       return match.spawnSites as GameState['spawnSites'];
@@ -173,7 +173,7 @@ export function createLiveState(initial: GameState): LiveState {
     },
   } as GameState;
 
-  const cell = (at: number): HexCell | null => tiles.get(at);
+  const cell = (at: number): Tile | null => tiles.get(at);
 
   return {
     view,
@@ -183,11 +183,11 @@ export function createLiveState(initial: GameState): LiveState {
     paused,
     setPaused,
     cell,
-    cellAt(hex) {
-      if (!hex) return null;
+    cellAt(tile) {
+      if (!tile) return null;
       slices.track('static');
-      if (!gridInBounds(raw.grid, hex.q, hex.r)) return null;
-      return cell(gridIndex(raw.grid, hex.q, hex.r));
+      if (!gridInBounds(raw.grid, tile.x, tile.y)) return null;
+      return cell(gridIndex(raw.grid, tile.x, tile.y));
     },
     productionFor(building) {
       return lines.get(building);

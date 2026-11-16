@@ -20,7 +20,7 @@ export interface MatchFields {
   readonly elapsed: number;
   readonly winner: number | null;
   readonly endReason: EndReason | null;
-  readonly landHexCount: number;
+  readonly landTileCount: number;
   readonly spawnSites: GameState['spawnSites'];
 }
 

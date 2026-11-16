@@ -83,7 +83,7 @@ export function configFromSettings(settings: MatchSettings, playerName = ''): Ga
   const size = MAP_SIZES[settings.mapSize];
   return {
     ...DEFAULT_GAME_CONFIG,
-    map: { width: size.width, height: size.height, hexSize: DEFAULT_GAME_CONFIG.map.hexSize, seed: settings.seed, preset: settings.preset },
+    map: { width: size.width, height: size.height, tileSize: DEFAULT_GAME_CONFIG.map.tileSize, seed: settings.seed, preset: settings.preset },
     start: {
       ...DEFAULT_GAME_CONFIG.start,
       empireCount: clampEmpires(settings.bots.length + 1),

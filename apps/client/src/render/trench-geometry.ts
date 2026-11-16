@@ -1,6 +1,6 @@
-import type { HexCell } from '../game/map/map.types';
+import type { Tile } from '../game/map/map.types';
 import { gridAt, neighbors } from '@the-big-war/game-engine/world-tile/world-tile.service';
-import type { Axial, AxialGrid, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord, TileGrid, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 const LONE_HALF_LENGTH = 0.36;
 const CURVE_STEPS = 8;
@@ -17,16 +17,16 @@ export interface TrenchSample {
   readonly front: Pixel;
 }
 
-export function trenchShape(grid: AxialGrid<HexCell>, cell: HexCell, planned: Axial | null = null): TrenchShape {
+export function trenchShape(grid: TileGrid<Tile>, cell: Tile, planned: TileCoord | null = null): TrenchShape {
   const links: Pixel[] = [];
   let fx = 0;
   let fy = 0;
   for (const neighbour of neighbors(cell)) {
     const other = gridAt(grid, neighbour);
     if (!other) continue;
-    const dx = neighbour.q - cell.q;
-    const dy = neighbour.r - cell.r;
-    const isPlanned = planned !== null && neighbour.q === planned.q && neighbour.r === planned.r;
+    const dx = neighbour.x - cell.x;
+    const dy = neighbour.y - cell.y;
+    const isPlanned = planned !== null && neighbour.x === planned.x && neighbour.y === planned.y;
     if (other.owner === cell.owner && (isPlanned || other.building?.kind === 'trench')) links.push({ x: dx, y: dy });
     else if (other.owner !== cell.owner) {
       fx += dx;
@@ -46,13 +46,13 @@ function trenchFront(shape: TrenchShape): Pixel {
   return { x: 0, y: -1 };
 }
 
-export function trenchPaths(shape: TrenchShape, hexSize: number): Pixel[][] {
-  const half = hexSize / 2;
+export function trenchPaths(shape: TrenchShape, tileSize: number): Pixel[][] {
+  const half = tileSize / 2;
   const edge = (link: Pixel): Pixel => ({ x: link.x * half, y: link.y * half });
   const { links } = shape;
   if (links.length === 0) {
     const front = trenchFront(shape);
-    const reach = hexSize * LONE_HALF_LENGTH;
+    const reach = tileSize * LONE_HALF_LENGTH;
     return [[{ x: front.y * reach, y: -front.x * reach }, { x: -front.y * reach, y: front.x * reach }]];
   }
   if (links.length === 1) return [[{ x: 0, y: 0 }, edge(links[0]!)]];
@@ -71,10 +71,10 @@ export function trenchPaths(shape: TrenchShape, hexSize: number): Pixel[][] {
   return links.map(link => [{ x: 0, y: 0 }, edge(link)]);
 }
 
-export function trenchSamples(shape: TrenchShape, hexSize: number, spacing: number): TrenchSample[] {
+export function trenchSamples(shape: TrenchShape, tileSize: number, spacing: number): TrenchSample[] {
   const front = trenchFront(shape);
   const out: TrenchSample[] = [];
-  for (const path of trenchPaths(shape, hexSize)) {
+  for (const path of trenchPaths(shape, tileSize)) {
     const fromEdge = shape.links.length > 0 && Math.hypot(path[0]!.x, path[0]!.y) > 1e-6;
     let carry = fromEdge ? spacing / 2 : spacing / 4;
     for (let i = 1; i < path.length; i++) {

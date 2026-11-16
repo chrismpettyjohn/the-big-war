@@ -1,4 +1,4 @@
-import type { HexCell } from '../../map/map.types';
+import type { Tile } from '../../map/map.types';
 import { isPassable } from '../../map/terrain.service';
 import type { GameState } from '../../state/state.types';
 import { lerp } from '@the-big-war/game-engine/math/math.service';
@@ -19,26 +19,26 @@ export function crewConstruction(state: GameState, active: readonly Building[]):
   });
 }
 
-function siteOf(state: GameState, walker: Walker): HexCell | null {
+function siteOf(state: GameState, walker: Walker): Tile | null {
   const goal = state.grid.cells[walker.path[walker.path.length - 1]!]!;
   return goal.building?.id === walker.site && goal.owner === walker.empire ? goal : null;
 }
 
 function dispatch(state: GameState, building: Building): Walker | null {
-  let site: HexCell | null = null;
+  let site: Tile | null = null;
   for (const cell of state.index.buildings.map(at => state.grid.cells[at]!)) {
     if (cell.building === building) site = cell;
   }
   if (!site) return null;
   const home = nearestHome(state, site);
-  const at = gridIndex(state.grid, site.q, site.r);
+  const at = gridIndex(state.grid, site.x, site.y);
   const path = (home && route(state, home, site)) ?? [at];
   const start = state.grid.cells[path[0]!]!;
-  return { site: building.id, empire: site.owner, path, pos: { q: start.q, r: start.r }, phase: 'outbound', leg: 0, progress: 0 };
+  return { site: building.id, empire: site.owner, path, pos: { x: start.x, y: start.y }, phase: 'outbound', leg: 0, progress: 0 };
 }
 
-function nearestHome(state: GameState, site: HexCell): HexCell | null {
-  let best: HexCell | null = null;
+function nearestHome(state: GameState, site: Tile): Tile | null {
+  let best: Tile | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const cell of buildingCellsOf(state, site.owner)) {
     const building = cell.building;
@@ -52,18 +52,18 @@ function nearestHome(state: GameState, site: HexCell): HexCell | null {
   return best;
 }
 
-function route(state: GameState, from: HexCell, to: HexCell): number[] | null {
+function route(state: GameState, from: Tile, to: Tile): number[] | null {
   const { grid } = state;
-  const goal = gridIndex(grid, to.q, to.r);
+  const goal = gridIndex(grid, to.x, to.y);
   return aStar({
-    start: gridIndex(grid, from.q, from.r),
+    start: gridIndex(grid, from.x, from.y),
     goal,
     heuristic: at => distance(grid.cells[at]!, to),
     neighbors: (at, visit) => {
-      for (const hex of neighbors(grid.cells[at]!)) {
-        const next = gridAt(grid, hex);
+      for (const tile of neighbors(grid.cells[at]!)) {
+        const next = gridAt(grid, tile);
         if (!next || next.owner !== to.owner || !isPassable(next.terrain)) continue;
-        visit(gridIndex(grid, next.q, next.r), next.road ? ROAD_STEP_COST : 1);
+        visit(gridIndex(grid, next.x, next.y), next.road ? ROAD_STEP_COST : 1);
       }
     },
   });
@@ -96,7 +96,7 @@ function walkOut(state: GameState, walker: Walker, dt: number): void {
     const next = state.grid.cells[walker.path[walker.leg + 1]!];
     if (!next) {
       walker.phase = 'building';
-      walker.pos = { q: here.q, r: here.r };
+      walker.pos = { x: here.x, y: here.y };
       return;
     }
     const seconds = legSeconds(state, here, next);
@@ -129,13 +129,13 @@ function walkHome(state: GameState, walker: Walker, dt: number): void {
   }
 }
 
-function legSeconds(state: GameState, from: HexCell, to: HexCell): number {
-  const { walkSecondsPerHex, roadWalkFactor } = state.config.gather;
-  return walkSecondsPerHex * (from.road && to.road ? roadWalkFactor : 1);
+function legSeconds(state: GameState, from: Tile, to: Tile): number {
+  const { walkSecondsPerTile, roadWalkFactor } = state.config.gather;
+  return walkSecondsPerTile * (from.road && to.road ? roadWalkFactor : 1);
 }
 
-function place(walker: Walker, from: HexCell, to: HexCell, t: number): void {
-  walker.pos = { q: lerp(from.q, to.q, t), r: lerp(from.r, to.r, t) };
+function place(walker: Walker, from: Tile, to: Tile, t: number): void {
+  walker.pos = { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) };
 }
 
 function removeWalker(state: GameState, walker: Walker): void {

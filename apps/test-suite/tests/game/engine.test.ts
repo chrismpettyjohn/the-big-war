@@ -14,8 +14,8 @@ import type { GameConfig } from '@the-big-war/client/game/config/config.types';
 import { NEUTRAL_OWNER } from '@the-big-war/client/game/empire/empire.constants';
 import { createInitialState } from '@the-big-war/client/game/state/setup.service';
 import { FIXED_DT } from '@the-big-war/game-engine/simulation/simulation.constants';
+import type { Tile, MapGrid, Terrain } from '@the-big-war/client/game/map/map.types';
 import { DEFAULT_GAME_CONFIG } from '@the-big-war/client/game/config/config.constants';
-import type { HexCell, HexGrid, Terrain } from '@the-big-war/client/game/map/map.types';
 import { emptyModifierTotals } from '@the-big-war/client/game/modifier/modifier.service';
 import { gridAt, makeGrid } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { recomputeEmpireBonuses } from '@the-big-war/client/game/research/research.service';
@@ -35,9 +35,9 @@ function tinyConfig(overrides: Partial<GameConfig> = {}): GameConfig {
 
 function makeState(base: GameConfig = tinyConfig()): GameState {
   const config = { ...base, economy: { ...base.economy, taxGoldPerTile: 0 } };
-  const grid: HexGrid = makeGrid<HexCell>(config.map.width, config.map.height, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid: MapGrid = makeGrid<Tile>(config.map.width, config.map.height, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: 'plain',
     biome: 'temperate',
     owner: NEUTRAL_OWNER,
@@ -67,7 +67,7 @@ function makeState(base: GameConfig = tinyConfig()): GameState {
     unitEvents: [],
     nextUnitEventId: 1,
     spawnSites: [],
-    landHexCount: grid.cells.length,
+    landTileCount: grid.cells.length,
     map: labelWorld(grid),
     elapsed: 0,
     tick: 0,
@@ -84,15 +84,15 @@ function makeState(base: GameConfig = tinyConfig()): GameState {
 
   const strip = Math.floor(grid.width / empires.length);
   for (const cell of grid.cells) {
-    const owner = Math.min(empires.length - 1, Math.floor(cell.q / strip));
+    const owner = Math.min(empires.length - 1, Math.floor(cell.x / strip));
     setOwner(state, cell, owner >= 0 && owner < empires.length ? owner : NEUTRAL_OWNER);
   }
   for (const empire of empires) {
-    const q = Math.min(grid.width - 1, empire.id * strip);
-    setBuilding(state, gridAt(grid, { q, r: 0 })!, building(state, 'city'));
+    const x = Math.min(grid.width - 1, empire.id * strip);
+    setBuilding(state, gridAt(grid, { x, y: 0 })!, building(state, 'city'));
     recomputeEmpireBonuses(state, empire.id);
   }
-  refreshHexCounts(state);
+  refreshTileCounts(state);
   return state;
 }
 
@@ -100,9 +100,9 @@ function building(state: GameState, kind: BuildingKind, level = 1, growth = 0): 
   return { id: state.nextBuildingId++, kind, level, cooldown: 0, growth, demolishAt: null, buildRemaining: 0, gatherers: [], shipBuild: 0, shellDamage: 0 };
 }
 
-function place(state: GameState, hex: { q: number; r: number }, kind: BuildingKind, level = 1): Building {
+function place(state: GameState, tile: { x: number; y: number }, kind: BuildingKind, level = 1): Building {
   const b = building(state, kind, level);
-  setBuilding(state, gridAt(state.grid, hex)!, b);
+  setBuilding(state, gridAt(state.grid, tile)!, b);
   return b;
 }
 
@@ -112,20 +112,20 @@ function run(state: GameState, seconds: number): void {
   for (let i = 0; i < steps; i++) step(state, FIXED_DT);
 }
 
-function refreshHexCounts(state: GameState): void {
+function refreshTileCounts(state: GameState): void {
   const counts = new Array<number>(state.empires.length).fill(0);
   for (const cell of state.grid.cells) {
     if (cell.owner === NEUTRAL_OWNER) continue;
     counts[cell.owner]! += 1;
   }
-  for (const empire of state.empires) empire.hexCount = counts[empire.id] ?? 0;
+  for (const empire of state.empires) empire.tileCount = counts[empire.id] ?? 0;
 }
 
 describe('engine economy', () => {
   test('markets produce gold scaled by goldIncome and staffing', () => {
     const state = makeState();
     const empire = state.empires[0]!;
-    place(state, { q: 0, r: 1 }, 'market');
+    place(state, { x: 0, y: 1 }, 'market');
     empire.gold = 0;
     empire.civilians = 100; 
     run(state, 1);
@@ -136,10 +136,10 @@ describe('engine economy', () => {
 
   test('lumberjacks haul wood from forest and only earn on delivery', () => {
     const forest = makeState();
-    gridAt(forest.grid, { q: 1, r: 2 })!.terrain = 'forest';
+    gridAt(forest.grid, { x: 1, y: 2 })!.terrain = 'forest';
     const open = makeState();
-    place(forest, { q: 1, r: 1 }, 'lumberjack');
-    place(open, { q: 1, r: 1 }, 'lumberjack');
+    place(forest, { x: 1, y: 1 }, 'lumberjack');
+    place(open, { x: 1, y: 1 }, 'lumberjack');
     for (const s of [forest, open]) s.empires[0]!.gold = 0;
     run(forest, 1);
     expect(forest.empires[0]!.gold).toBe(0);
@@ -151,8 +151,8 @@ describe('engine economy', () => {
 
   test('lumberjacks walk to forest anywhere in their territory', () => {
     const state = makeState();
-    gridAt(state.grid, { q: 3, r: 6 })!.terrain = 'forest';
-    place(state, { q: 0, r: 1 }, 'lumberjack');
+    gridAt(state.grid, { x: 3, y: 6 })!.terrain = 'forest';
+    place(state, { x: 0, y: 1 }, 'lumberjack');
     state.empires[0]!.gold = 0;
     run(state, 20);
     expect(state.empires[0]!.gold).toBeGreaterThan(0);
@@ -160,24 +160,24 @@ describe('engine economy', () => {
 
   test('miners ignore mountains and haul rich loads from ore', () => {
     const mountain = makeState();
-    gridAt(mountain.grid, { q: 1, r: 2 })!.terrain = 'mountain';
+    gridAt(mountain.grid, { x: 1, y: 2 })!.terrain = 'mountain';
     const ore = makeState();
-    gridAt(ore.grid, { q: 1, r: 2 })!.terrain = 'ore';
+    gridAt(ore.grid, { x: 1, y: 2 })!.terrain = 'ore';
     for (const s of [mountain, ore]) {
-      place(s, { q: 1, r: 1 }, 'miner');
+      place(s, { x: 1, y: 1 }, 'miner');
       s.empires[0]!.gold = 0;
       run(s, 8);
     }
     expect(mountain.empires[0]!.gold).toBe(0);
-    expect(gridAt(mountain.grid, { q: 1, r: 2 })!.terrain).toBe('mountain');
+    expect(gridAt(mountain.grid, { x: 1, y: 2 })!.terrain).toBe('mountain');
     expect(ore.empires[0]!.gold).toBeGreaterThanOrEqual(ore.config.gather.oreGoldPerLoad);
   });
 
   test('a forest tile turns to plain once its loads are used up', () => {
     const state = makeState();
-    const tree: HexCell = gridAt(state.grid, { q: 1, r: 2 })!;
+    const tree: Tile = gridAt(state.grid, { x: 1, y: 2 })!;
     tree.terrain = 'forest';
-    place(state, { q: 1, r: 1 }, 'lumberjack');
+    place(state, { x: 1, y: 1 }, 'lumberjack');
     run(state, 120);
     expect(tree.terrain as Terrain).toBe('plain');
   });
@@ -185,7 +185,7 @@ describe('engine economy', () => {
   test('labs slowly make science without costing gold', () => {
     const state = makeState();
     const empire = state.empires[0]!;
-    place(state, { q: 0, r: 1 }, 'lab');
+    place(state, { x: 0, y: 1 }, 'lab');
     empire.civilians = 100;
     empire.gold = 0;
     empire.science = 0;
@@ -197,7 +197,7 @@ describe('engine economy', () => {
   test('farms mature over time and add civilian growth', () => {
     const state = makeState();
     const empire = state.empires[0]!;
-    const farm = place(state, { q: 0, r: 1 }, 'farm');
+    const farm = place(state, { x: 0, y: 1 }, 'farm');
     empire.civilians = 50;
     run(state, 5);
     expect(farm.growth).toBeGreaterThan(0);
@@ -210,8 +210,8 @@ describe('engine economy', () => {
     const rich = makeState();
     const poor = makeState();
     for (let i = 0; i < 4; i++) {
-      place(rich, { q: 0, r: 1 + i }, 'market');
-      place(poor, { q: 0, r: 1 + i }, 'market');
+      place(rich, { x: 0, y: 1 + i }, 'market');
+      place(poor, { x: 0, y: 1 + i }, 'market');
     }
     rich.empires[0]!.civilians = 1000;
     poor.empires[0]!.civilians = stateWorkersPerBuilding(poor); 
@@ -250,7 +250,7 @@ function stateWorkersPerBuilding(state: GameState): number {
 describe('engine buildings', () => {
   test('cannon cooldown decrements to zero, never below', () => {
     const state = makeState();
-    const cannon = place(state, { q: 0, r: 1 }, 'cannon');
+    const cannon = place(state, { x: 0, y: 1 }, 'cannon');
     cannon.cooldown = 1;
     run(state, 0.5);
     expect(cannon.cooldown).toBeGreaterThan(0);
@@ -263,30 +263,30 @@ describe('engine buildings', () => {
 describe('engine housekeeping', () => {
   test('demolished buildings disappear at demolishAt but stay active until then', () => {
     const state = makeState();
-    const market = place(state, { q: 0, r: 1 }, 'market');
+    const market = place(state, { x: 0, y: 1 }, 'market');
     market.demolishAt = state.elapsed + state.config.demolish.durationSeconds;
     state.empires[0]!.civilians = 100;
     state.empires[0]!.gold = 0;
     run(state, state.config.demolish.durationSeconds * 0.5);
     
     expect(state.empires[0]!.gold).toBeGreaterThan(0);
-    expect(gridAt(state.grid, { q: 0, r: 1 })!.building).not.toBeNull();
+    expect(gridAt(state.grid, { x: 0, y: 1 })!.building).not.toBeNull();
     run(state, state.config.demolish.durationSeconds * 0.6);
-    expect(gridAt(state.grid, { q: 0, r: 1 })!.building).toBeNull();
+    expect(gridAt(state.grid, { x: 0, y: 1 })!.building).toBeNull();
   });
 
-  test('hexCount is refreshed from the grid', () => {
+  test('tileCount is refreshed from the grid', () => {
     const state = makeState();
-    const before = state.empires[0]!.hexCount;
+    const before = state.empires[0]!.tileCount;
     
     const victim = state.grid.cells.find(cell => cell.owner === 1);
     expect(victim).toBeDefined();
     setOwner(state, victim!, 0);
     step(state, FIXED_DT);
-    expect(state.empires[0]!.hexCount).toBe(before + 1);
+    expect(state.empires[0]!.tileCount).toBe(before + 1);
   });
 
-  test('an empire with no hexes is eliminated and its units are removed', () => {
+  test('an empire with no tiles is eliminated and its units are removed', () => {
     const state = makeState();
     const home = state.grid.cells.find(cell => cell.owner === 1)!;
     spawnUnits(state, 1, home, 3);
@@ -312,7 +312,7 @@ describe('engine win conditions', () => {
   test('holding just under the domination share does not end the match', () => {
     const state = makeState();
     
-    const short = Math.floor(state.landHexCount * state.config.victory.dominationShare) - 1;
+    const short = Math.floor(state.landTileCount * state.config.victory.dominationShare) - 1;
     for (const cell of state.grid.cells) {
       if (cell.owner !== 1 || state.index.tiles.get(0)!.size >= short) continue;
       setOwner(state, cell, 0);
@@ -333,7 +333,7 @@ describe('engine population chain', () => {
     }
     
     const city = low.grid.cells.find(cell => cell.owner === 0 && cell.building?.kind === 'city')!;
-    gridAt(high.grid, { q: city.q, r: city.r })!.building!.level += 1;
+    gridAt(high.grid, { x: city.x, y: city.y })!.building!.level += 1;
     run(low, 5);
     run(high, 5);
     expect(high.empires[0]!.civilians).toBeGreaterThan(low.empires[0]!.civilians);
@@ -346,7 +346,7 @@ describe('engine determinism', () => {
     [
       state.elapsed.toFixed(6),
       state.tick,
-      ...state.empires.map(e => `${e.gold.toFixed(6)}:${e.civilians.toFixed(6)}:${e.hexCount}`),
+      ...state.empires.map(e => `${e.gold.toFixed(6)}:${e.civilians.toFixed(6)}:${e.tileCount}`),
       ...state.units.map(u => `${u.id}:${u.x.toFixed(4)}:${u.y.toFixed(4)}:${u.hp.toFixed(4)}`),
       state.grid.cells.map(c => c.owner).join(','),
     ].join('|');
@@ -360,12 +360,12 @@ describe('engine determinism', () => {
       for (let i = 0; i < 30 * 20; i++) {
         step(state, FIXED_DT);
         if (i === 1 && edge) {
-          const size = state.config.map.hexSize;
+          const size = state.config.map.tileSize;
           dispatch(state, {
             type: 'OrderUnits',
             empire: 0,
             units: army.map(unit => unit.id),
-            order: { kind: 'move', mode: 'amove', x: (edge.b.q + 0.5) * size, y: (edge.b.r + 0.5) * size, formation: 'wedge' },
+            order: { kind: 'move', mode: 'amove', x: (edge.b.x + 0.5) * size, y: (edge.b.y + 0.5) * size, formation: 'wedge' },
           });
         }
       }
@@ -391,7 +391,7 @@ describe('engine staffing, diplomacy & bot integration', () => {
     
     empire.bonuses = emptyModifierTotals();
     
-    setBuilding(state, gridAt(state.grid, { q: 0, r: 0 })!, {
+    setBuilding(state, gridAt(state.grid, { x: 0, y: 0 })!, {
       id: state.nextBuildingId++,
       kind: 'market',
       level: 1,
@@ -399,7 +399,7 @@ describe('engine staffing, diplomacy & bot integration', () => {
       growth: 0,
       demolishAt: null, buildRemaining: 0, gatherers: [], shipBuild: 0, shellDamage: 0,
     });
-    setBuilding(state, gridAt(state.grid, { q: 0, r: 2 })!, {
+    setBuilding(state, gridAt(state.grid, { x: 0, y: 2 })!, {
       id: state.nextBuildingId++,
       kind: 'farm',
       level: 1,
@@ -462,11 +462,11 @@ describe('engine staffing, diplomacy & bot integration', () => {
   });
 });
 
-function findBorder(state: GameState, left: number, right: number): { a: { q: number; r: number }; b: { q: number; r: number } } | null {
+function findBorder(state: GameState, left: number, right: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null {
   for (const cell of state.grid.cells) {
     if (cell.owner !== left) continue;
-    const east = gridAt(state.grid, { q: cell.q + 1, r: cell.r });
-    if (east && east.owner === right) return { a: { q: cell.q, r: cell.r }, b: { q: cell.q + 1, r: cell.r } };
+    const east = gridAt(state.grid, { x: cell.x + 1, y: cell.y });
+    if (east && east.owner === right) return { a: { x: cell.x, y: cell.y }, b: { x: cell.x + 1, y: cell.y } };
   }
   return null;
 }

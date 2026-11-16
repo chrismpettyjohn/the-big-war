@@ -10,7 +10,7 @@ export function checkWinConditions(state: GameState): void {
   if (contenders.length > 1 && alive.length <= 1) endMatch(state, alive[0]?.id ?? null, 'elimination');
   if (state.status !== 'playing' || contenders.length <= 1) return;
 
-  const needed = state.landHexCount * state.config.victory.dominationShare;
+  const needed = state.landTileCount * state.config.victory.dominationShare;
   const dominant = alive.find(empire => ownedTileCount(state, empire.id) >= needed);
   if (dominant) endMatch(state, dominant.id, 'domination');
 }

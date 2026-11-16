@@ -41,7 +41,7 @@ export interface Empire {
 
   readonly unlocks: string[];
 
-  hexCount: number;
+  tileCount: number;
   alive: boolean;
 
   eliminatedAt: number | null;

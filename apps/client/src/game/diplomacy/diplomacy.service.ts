@@ -147,8 +147,8 @@ export function acceptsOffer(state: GameState, from: EmpireId, target: EmpireId)
   const receiver = state.empires[target];
   if (!offerer || !receiver) return false;
   if (receiver.neutralState) return true;
-  const offererStrength = populationOf(state, from) + offerer.hexCount;
-  const receiverStrength = populationOf(state, target) + receiver.hexCount;
+  const offererStrength = populationOf(state, from) + offerer.tileCount;
+  const receiverStrength = populationOf(state, target) + receiver.tileCount;
   if (isTotalWar(state)) return receiverStrength <= offererStrength * state.config.diplomacy.totalWarPeaceRatio;
   const leniency = 1.5 - state.config.bot.aggression;
   return receiverStrength <= offererStrength * 1.5 * leniency;

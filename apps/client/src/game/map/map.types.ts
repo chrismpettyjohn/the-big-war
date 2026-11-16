@@ -1,7 +1,7 @@
 import type { WorldIndex } from './world-index.types';
 import type { EmpireId } from '../empire/empire.types';
 import type { Building } from '../building/building.types';
-import type { AxialGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'ore' | 'water';
 
@@ -27,9 +27,9 @@ export interface WorldLabels {
   readonly waterSizes: readonly number[];
 }
 
-export interface HexCell {
-  readonly q: number;
-  readonly r: number;
+export interface Tile {
+  readonly x: number;
+  readonly y: number;
   terrain: Terrain;
   readonly biome: Biome;
 
@@ -40,11 +40,11 @@ export interface HexCell {
   building: Building | null;
 }
 
-export type HexGrid = AxialGrid<HexCell>;
+export type MapGrid = TileGrid<Tile>;
 
 export interface WorldSlice {
-  grid: HexGrid;
+  grid: MapGrid;
   map: WorldLabels;
   readonly index: WorldIndex;
-  landHexCount: number;
+  landTileCount: number;
 }

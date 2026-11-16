@@ -2,7 +2,7 @@ import type { WorldSlice } from '../../map/map.types';
 import type { MatchSlice } from '../../state/state.types';
 import type { FrameChanges, MatchFields, MatchPatch, SimShadow } from '../sim.types';
 
-type MatchSource = MatchSlice & Pick<WorldSlice, 'landHexCount'>;
+type MatchSource = MatchSlice & Pick<WorldSlice, 'landTileCount'>;
 
 const MATCH_FIELDS: readonly (keyof MatchFields)[] = [
   'status',
@@ -12,7 +12,7 @@ const MATCH_FIELDS: readonly (keyof MatchFields)[] = [
   'elapsed',
   'winner',
   'endReason',
-  'landHexCount',
+  'landTileCount',
   'spawnSites',
 ];
 

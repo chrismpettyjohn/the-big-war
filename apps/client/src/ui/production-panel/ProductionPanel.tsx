@@ -13,8 +13,8 @@ export type { ProductionPanelProps };
 export const ProductionPanel = (props: ProductionPanelProps) => {
   const store = gameStore();
   const player = () => store.state.playerEmpire;
-  const hex = () => props.controllers.selectedHex();
-  const building = () => store.live.cellAt(hex())?.building ?? null;
+  const tile = () => props.controllers.selectedTile();
+  const building = () => store.live.cellAt(tile())?.building ?? null;
   const kinds = () => {
     const current = building();
     return current ? UNIT_KINDS.filter(kind => UNIT_STATS[kind].producer === current.kind) : [];
@@ -40,12 +40,12 @@ export const ProductionPanel = (props: ProductionPanelProps) => {
     return runs;
   };
   const train = (kind: UnitKind) => {
-    const selected = hex();
-    if (selected) props.controllers.run({ type: 'TrainUnit', empire: player(), hex: selected, kind });
+    const selected = tile();
+    if (selected) props.controllers.run({ type: 'TrainUnit', empire: player(), tile: selected, kind });
   };
   const cancel = () => {
-    const selected = hex();
-    if (selected) props.controllers.run({ type: 'CancelUnit', empire: player(), hex: selected });
+    const selected = tile();
+    if (selected) props.controllers.run({ type: 'CancelUnit', empire: player(), tile: selected });
   };
 
   return (

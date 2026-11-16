@@ -1,10 +1,10 @@
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { FrameChanges } from '../sim/sim.types';
 import type { GameState } from '../state/state.types';
 import type { EmpireId } from '../empire/empire.types';
 import type { BuildingId } from '../building/building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { ProductionQueue, Unit, UnitId, UnitKind } from '../unit/unit.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export interface TriggerCache<K> {
   track(key: K): void;
@@ -23,8 +23,8 @@ export type LiveSlice = 'static' | 'grid' | 'units' | 'roster' | 'ships' | 'walk
 export type UnitCounts = Readonly<Record<UnitKind, number>>;
 
 export interface LiveQueries {
-  cell(at: number): HexCell | null;
-  cellAt(hex: Axial | null): HexCell | null;
+  cell(at: number): Tile | null;
+  cellAt(tile: TileCoord | null): Tile | null;
   productionFor(building: BuildingId): ProductionQueue | null;
   roster(): readonly Unit[];
   unit(id: UnitId): Unit | null;

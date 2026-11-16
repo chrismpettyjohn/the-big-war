@@ -98,10 +98,10 @@ describe('live state', () => {
   test('a memo holding a cell still exposes fresh building fields', async () => {
     const { host, store, frame } = await startedSim();
     const mine = ownBuildingAt(host.state, 0);
-    const hex = { q: host.state.grid.cells[mine]!.q, r: host.state.grid.cells[mine]!.r };
+    const tile = { x: host.state.grid.cells[mine]!.x, y: host.state.grid.cells[mine]!.y };
     let seen = -1;
     createRoot(() => {
-      const cell = createMemo(() => store.live.cellAt(hex));
+      const cell = createMemo(() => store.live.cellAt(tile));
       createEffect(() => {
         seen = cell()?.building?.level ?? -1;
       });
@@ -139,7 +139,7 @@ describe('live state', () => {
     let owner = -2;
     createRoot(() => {
       createEffect(() => (width = store.state.config.map.width));
-      createEffect(() => (owner = gridAt(store.state.grid, { q: 1, r: 1 })?.owner ?? -1));
+      createEffect(() => (owner = gridAt(store.state.grid, { x: 1, y: 1 })?.owner ?? -1));
     });
     expect(width).toBe(90);
     await store.startMatch({ ...CONFIG, map: { ...CONFIG.map, width: 60, seed: 9 } });

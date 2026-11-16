@@ -43,8 +43,8 @@ function run(unitCount: number): void {
   }
   state.units.forEach((unit, at) => {
     if (at % Math.round(1 / MOVING_SHARE) !== 0) return;
-    unit.tx += state.config.map.hexSize * 3;
-    unit.ty += state.config.map.hexSize;
+    unit.tx += state.config.map.tileSize * 3;
+    unit.ty += state.config.map.tileSize;
   });
 
   const encode: number[] = [];

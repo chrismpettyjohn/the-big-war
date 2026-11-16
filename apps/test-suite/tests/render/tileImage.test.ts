@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { TileImage } from '@the-big-war/client/render/tile-image';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
-import type { HexCell, HexGrid } from '@the-big-war/client/game/map/map.types';
+import type { Tile, MapGrid } from '@the-big-war/client/game/map/map.types';
 import { makeGrid } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { DEFAULT_GAME_CONFIG } from '@the-big-war/client/game/config/config.constants';
 import { createWorldIndex, setOwner } from '@the-big-war/client/game/map/world-index.service';
 import { OWNER_BLEND, SEA_COLOR, mixColor, setNationColors } from '@the-big-war/client/render/theme';
 
-function makeState(width: number, height: number, tweak?: (cell: HexCell) => void): GameState {
-  const grid = makeGrid<HexCell>(width, height, hex => {
-    const cell = { q: hex.q, r: hex.r, terrain: 'plain', biome: 'desert', owner: -1, building: null } as unknown as HexCell;
+function makeState(width: number, height: number, tweak?: (cell: Tile) => void): GameState {
+  const grid = makeGrid<Tile>(width, height, tile => {
+    const cell = { x: tile.x, y: tile.y, terrain: 'plain', biome: 'desert', owner: -1, building: null } as unknown as Tile;
     tweak?.(cell);
     return cell;
-  }) as HexGrid;
+  }) as MapGrid;
   return { grid, config: DEFAULT_GAME_CONFIG, index: createWorldIndex(grid) } as unknown as GameState;
 }
 
@@ -24,7 +24,7 @@ function pixel(image: TileImage, at: number): number {
 describe('TileImage', () => {
   test('neutral land shows the biome and water fades from shallows to sea', () => {
     const state = makeState(8, 1, cell => {
-      if (cell.q > 0) (cell as { terrain: string }).terrain = 'water';
+      if (cell.x > 0) (cell as { terrain: string }).terrain = 'water';
     });
     const image = new TileImage(state.grid);
     image.sync(state.grid, state.index);

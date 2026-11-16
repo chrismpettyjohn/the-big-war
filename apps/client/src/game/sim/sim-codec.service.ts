@@ -2,12 +2,12 @@ import type { Ship } from '../ship/ship.types';
 import { addRoad } from '../map/world-index.service';
 import { UNIT_TUNING } from '../unit/unit.constants';
 import type { GameState } from '../state/state.types';
+import type { Tile, MapGrid } from '../map/map.types';
 import { orNaN, orNull } from './codecs/codec.utility';
 import { rebuildShipHash } from '../ship/ship.service';
 import { BIOMES, TERRAINS } from '../map/map.constants';
 import { createBaseState } from '../state/state.service';
 import type { GameConfig } from '../config/config.types';
-import type { HexCell, HexGrid } from '../map/map.types';
 import type { Walker } from '../building/building.types';
 import type { ProductionQueue } from '../unit/unit.types';
 import { NEUTRAL_OWNER } from '../empire/empire.constants';
@@ -199,7 +199,7 @@ export function applyFrame(state: GameState, frame: FrameMessage, changes: Frame
 }
 
 export function emptyMirror(config: GameConfig): GameState {
-  const grid: HexGrid = { width: 0, height: 0, cells: [] };
+  const grid: MapGrid = { width: 0, height: 0, cells: [] };
   const map = { landmass: new Int32Array(0), waterBody: new Int32Array(0), landSizes: [], waterSizes: [] };
   const state = createBaseState(config, grid, [], map);
   state.status = 'menu';
@@ -208,11 +208,11 @@ export function emptyMirror(config: GameConfig): GameState {
 
 export function applySnapshot(snapshot: SnapshotMessage, changes: FrameChanges = emptyChanges()): GameState {
   const { width, height, owners, terrains, biomes, harvested, roads } = snapshot;
-  const cells: HexCell[] = [];
+  const cells: Tile[] = [];
   for (let at = 0; at < owners.length; at++) {
-    const cell: HexCell = {
-      q: at % width,
-      r: Math.floor(at / width),
+    const cell: Tile = {
+      x: at % width,
+      y: Math.floor(at / width),
       terrain: TERRAINS[terrains[at]!]!,
       biome: BIOMES[biomes[at]!]!,
       owner: owners[at] ?? NEUTRAL_OWNER,

@@ -15,9 +15,9 @@ import type { GameState } from '../game/state/state.types';
 import { WORLD_BORDER_COLOR, WORLD_BORDER_WIDTH } from './theme';
 import { Application, Container, Graphics, Ticker } from 'pixi.js';
 import { clamp } from '@the-big-war/game-engine/math/math.service';
-import { DETAIL_TILE_PX, TerrainLayer, visibleHexRange } from './terrain-layer';
-import { pixelToHex } from '@the-big-war/game-engine/world-tile/world-tile.service';
-import type { Axial, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import { DETAIL_TILE_PX, TerrainLayer, visibleTileRange } from './terrain-layer';
+import { pixelToTile } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import type { TileCoord, Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type {
   Camera,
   CameraController,
@@ -147,32 +147,32 @@ export function createWorld(options: WorldOptions): WorldRenderer {
   };
 
   const drawFrame = (state: GameState, dtSeconds: number): void => {
-    const hexSize = state.config.map.hexSize;
-    mapSize = { width: state.grid.width * hexSize, height: state.grid.height * hexSize };
+    const tileSize = state.config.map.tileSize;
+    mapSize = { width: state.grid.width * tileSize, height: state.grid.height * tileSize };
     constrainCamera();
     stage.scale.set(cameraState.scale);
     stage.position.set(Math.round(-cameraState.x * cameraState.scale), Math.round(-cameraState.y * cameraState.scale));
-    const range = visibleHexRange(
+    const range = visibleTileRange(
       state.grid,
-      hexSize,
+      tileSize,
       cameraState.x,
       cameraState.y,
       cameraState.x + size.width / cameraState.scale,
       cameraState.y + size.height / cameraState.scale,
     );
-    const tilePx = hexSize * cameraState.scale;
+    const tilePx = tileSize * cameraState.scale;
     const image = tileImageFor(state);
-    terrain.draw(state.grid, image, hexSize, range, tilePx, performance.now());
+    terrain.draw(state.grid, image, tileSize, range, tilePx, performance.now());
     const detailRange = tilePx >= DETAIL_TILE_PX ? range : null;
-    roads.draw(state.grid, state.index.roads, hexSize);
-    fieldworks.draw(state.grid, state.index.buildings, hexSize, detailRange, overlayState.ghost);
-    nationLabels.draw(state, hexSize);
-    buildings.draw(state.grid, state.index.buildings, hexSize, range, tilePx, state.elapsed, state.config.buildings);
-    buildings.drawGhost(overlayState.ghost, hexSize);
-    overlay.draw(overlayState, hexSize);
-    overlay.drawCaptures(state, hexSize, performance.now());
-    soldiers.draw(state, hexSize, range, tilePx);
-    ships.draw(state, hexSize, cameraState.scale, range, overlayState.selectedShip);
+    roads.draw(state.grid, state.index.roads, tileSize);
+    fieldworks.draw(state.grid, state.index.buildings, tileSize, detailRange, overlayState.ghost);
+    nationLabels.draw(state, tileSize);
+    buildings.draw(state.grid, state.index.buildings, tileSize, range, tilePx, state.elapsed, state.config.buildings);
+    buildings.drawGhost(overlayState.ghost, tileSize);
+    overlay.draw(overlayState, tileSize);
+    overlay.drawCaptures(state, tileSize, performance.now());
+    soldiers.draw(state, tileSize, range, tilePx);
+    ships.draw(state, tileSize, cameraState.scale, range, overlayState.selectedShip);
     units.draw(state, unitsView, cameraState.scale, dtSeconds);
     fx.update(dtSeconds);
 
@@ -276,13 +276,13 @@ export function createWorld(options: WorldOptions): WorldRenderer {
     pingUnits(x: number, y: number, color: number): void {
       units.ping(x, y, color);
     },
-    spawnFx(kind: FxKind, hex: Axial, color?: number): void {
-      const hexSize = lastState?.config.map.hexSize ?? 32;
-      fx.spawn(kind, hex, hexSize, color);
+    spawnFx(kind: FxKind, tile: TileCoord, color?: number): void {
+      const tileSize = lastState?.config.map.tileSize ?? 32;
+      fx.spawn(kind, tile, tileSize, color);
     },
-    screenToHex(screenX: number, screenY: number): Axial {
-      const hexSize = lastState?.config.map.hexSize ?? 32;
-      return pixelToHex(camera.toWorld(screenX - canvasLeft, screenY - canvasTop), hexSize);
+    screenToTile(screenX: number, screenY: number): TileCoord {
+      const tileSize = lastState?.config.map.tileSize ?? 32;
+      return pixelToTile(camera.toWorld(screenX - canvasLeft, screenY - canvasTop), tileSize);
     },
     screenToWorld(screenX: number, screenY: number): Pixel {
       return camera.toWorld(screenX - canvasLeft, screenY - canvasTop);

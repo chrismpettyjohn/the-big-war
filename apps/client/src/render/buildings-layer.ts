@@ -1,13 +1,13 @@
 import { DEMOLISH_DIM } from './theme';
-import type { HexRange } from './terrain-layer';
 import { DETAIL_TILE_PX } from './terrain-layer';
-import type { HexCell } from '../game/map/map.types';
+import type { TileRange } from './terrain-layer';
+import type { Tile } from '../game/map/map.types';
 import type { PlacementGhost } from './overlay-layer.types';
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { clamp01 } from '@the-big-war/game-engine/math/math.service';
 import { BUILDING_SPRITES, SPRITE_PALETTE, SPRITE_SIZE } from './pixel-sprites';
-import { axialToPixel } from '@the-big-war/game-engine/world-tile/world-tile.service';
-import type { AxialGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import { tileToPixel } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import type { TileGrid } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { Building, BuildingKind, BuildingId } from '../game/building/building.types';
 
 const GHOST_ALPHA = 0.6;
@@ -51,29 +51,29 @@ export class BuildingsLayer {
     this.progress.eventMode = 'none';
   }
 
-  drawGhost(ghost: PlacementGhost | null, hexSize: number): void {
+  drawGhost(ghost: PlacementGhost | null, tileSize: number): void {
     if (!ghost || ghost.kind === 'trench') {
       if (this.ghost.parent) this.container.removeChild(this.ghost);
       return;
     }
-    const key = `${ghost.kind},${hexSize}`;
+    const key = `${ghost.kind},${tileSize}`;
     if (key !== this.ghostKey) {
       this.ghostKey = key;
       this.ghost.clear();
-      paintSprite(this.ghost, ghost.kind, 1, hexSize);
+      paintSprite(this.ghost, ghost.kind, 1, tileSize);
     }
     this.ghost.alpha = ghost.valid ? GHOST_ALPHA : INVALID_GHOST_ALPHA;
     this.ghost.tint = ghost.valid ? 0xffffff : INVALID_GHOST_TINT;
-    const center = axialToPixel(ghost.hex, hexSize);
+    const center = tileToPixel(ghost.tile, tileSize);
     this.ghost.position.set(center.x, center.y);
     this.container.addChild(this.ghost);
   }
 
   draw(
-    grid: AxialGrid<HexCell>,
+    grid: TileGrid<Tile>,
     indexed: readonly number[],
-    hexSize: number,
-    range: HexRange | null,
+    tileSize: number,
+    range: TileRange | null,
     tilePx: number,
     elapsed: number,
     specs: Readonly<Record<BuildingKind, { readonly buildSeconds: number }>>,
@@ -91,20 +91,20 @@ export class BuildingsLayer {
       const cell = grid.cells[at];
       const building = cell?.building ?? null;
       if (!cell || !building) continue;
-      const { q, r } = cell;
-      if (q < range.minQ || q > range.maxQ || r < range.minR || r > range.maxR) continue;
+      const { x, y } = cell;
+      if (x < range.minX || x > range.maxX || y < range.minY || y > range.maxY) continue;
       if (building.kind === 'trench' && !detail) continue;
       if (tilePx < LANDMARK_TILE_PX && !LANDMARKS.has(building.kind)) continue;
-      const center = axialToPixel({ q, r }, hexSize);
+      const center = tileToPixel({ x, y }, tileSize);
       if (building.kind === 'trench') {
         if (building.buildRemaining > 0) {
           const total = specs.trench.buildSeconds || 1;
-          this.drawProgress(center.x, center.y, hexSize, 1 - building.buildRemaining / total);
+          this.drawProgress(center.x, center.y, tileSize, 1 - building.buildRemaining / total);
         }
         continue;
       }
       seen.add(building.id);
-      const entry = this.acquire(building, hexSize);
+      const entry = this.acquire(building, tileSize);
       entry.object.position.set(center.x, center.y);
       entry.object.scale.set(iconScale);
       const demolishing = building.demolishAt !== null;
@@ -117,13 +117,13 @@ export class BuildingsLayer {
         entry.level = building.level;
         entry.demolishAt = building.demolishAt;
         entry.demolishing = demolishing;
-        this.redraw(entry, hexSize);
+        this.redraw(entry, tileSize);
       }
       const constructing = building.buildRemaining > 0;
       entry.object.alpha = demolishing ? this.demolishAlpha() : constructing ? CONSTRUCTION_ALPHA : 1;
       if (detail && constructing) {
         const total = specs[building.kind].buildSeconds || 1;
-        this.drawProgress(center.x, center.y, hexSize, 1 - building.buildRemaining / total);
+        this.drawProgress(center.x, center.y, tileSize, 1 - building.buildRemaining / total);
       }
     }
     for (const [id, entry] of this.entries) {
@@ -133,11 +133,11 @@ export class BuildingsLayer {
     this.container.addChild(this.progress);
   }
 
-  private drawProgress(x: number, y: number, hexSize: number, done: number): void {
-    const width = hexSize * BAR_WIDTH;
-    const height = Math.max(2, hexSize * BAR_HEIGHT);
+  private drawProgress(x: number, y: number, tileSize: number, done: number): void {
+    const width = tileSize * BAR_WIDTH;
+    const height = Math.max(2, tileSize * BAR_HEIGHT);
     const left = x - width / 2;
-    const top = y + hexSize * 0.42;
+    const top = y + tileSize * 0.42;
     this.progress.rect(left - 1, top - 1, width + 2, height + 2);
     this.progress.fill({ color: BAR_BACK, alpha: 0.85 });
     this.progress.rect(left, top, width * clamp01(done), height);
@@ -159,7 +159,7 @@ export class BuildingsLayer {
     this.entries.delete(id);
   }
 
-  private acquire(building: Building, hexSize: number): GlyphEntry {
+  private acquire(building: Building, tileSize: number): GlyphEntry {
     const existing = this.entries.get(building.id);
     if (existing) return existing;
     const object = this.free.pop() ?? new Graphics();
@@ -174,7 +174,7 @@ export class BuildingsLayer {
       demolishing: building.demolishAt !== null,
     };
     this.entries.set(building.id, entry);
-    this.redraw(entry, hexSize);
+    this.redraw(entry, tileSize);
     return entry;
   }
 
@@ -183,21 +183,21 @@ export class BuildingsLayer {
     return DEMOLISH_DIM + (1 - DEMOLISH_DIM) * (0.5 + phase * 0.35);
   }
 
-  private redraw(entry: GlyphEntry, hexSize: number): void {
-    const key = `${entry.kind},${entry.level},${hexSize}`;
+  private redraw(entry: GlyphEntry, tileSize: number): void {
+    const key = `${entry.kind},${entry.level},${tileSize}`;
     let context = this.contexts.get(key);
     if (!context) {
       context = new GraphicsContext();
-      paintSprite(context, entry.kind, entry.level, hexSize);
+      paintSprite(context, entry.kind, entry.level, tileSize);
       this.contexts.set(key, context);
     }
     entry.object.context = context;
   }
 }
 
-function paintSprite(g: Graphics | GraphicsContext, kind: BuildingKind, level: number, hexSize: number): void {
+function paintSprite(g: Graphics | GraphicsContext, kind: BuildingKind, level: number, tileSize: number): void {
   const rows = kind === 'city' ? SPRITE_SIZE + 2 : SPRITE_SIZE;
-  const pixel = (hexSize * SPRITE_FILL) / rows;
+  const pixel = (tileSize * SPRITE_FILL) / rows;
   const left = -(SPRITE_SIZE * pixel) / 2;
   const top = -(rows * pixel) / 2;
   BUILDING_SPRITES[kind].forEach((row, y) => {

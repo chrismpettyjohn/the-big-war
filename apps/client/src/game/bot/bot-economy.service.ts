@@ -120,7 +120,7 @@ function nextBuilding(bot: Bot, state: GameState, empire: Empire): BuildingKind 
   if (opening) return opening;
   if ((placed.get('barracks') ?? 0) === 0 && wantsBarracks(bot, incomeEstimate(state, empire))) return 'barracks';
 
-  const limit = BOT_TUNING.baseBuildingLimit + empire.hexCount / BOT_TUNING.tilesPerBuildingLimit;
+  const limit = BOT_TUNING.baseBuildingLimit + empire.tileCount / BOT_TUNING.tilesPerBuildingLimit;
   const rich = empire.gold - bot.armyBudget >= BOT_TUNING.surplusGold;
   const capped = !rich && buildingCellsOf(state, bot.empire).length >= limit;
   const picks = scoredPicks(bot, state, empire, placed).filter(
@@ -139,7 +139,7 @@ export function constructionCommands(bot: Bot, state: GameState, empire: Empire)
   const purse = empire.gold - Math.min(bot.armyBudget, empire.gold);
   if (purse >= buildingCost(state, bot.empire, 'port') && wantsPort(state, bot.empire)) {
     const port = findSite(state, bot.empire, 'port');
-    if (port) return [{ type: 'PlaceBuilding', empire: bot.empire, hex: port, kind: 'port' }];
+    if (port) return [{ type: 'PlaceBuilding', empire: bot.empire, tile: port, kind: 'port' }];
   }
 
   const kind = nextBuilding(bot, state, empire);
@@ -155,7 +155,7 @@ export function constructionCommands(bot: Bot, state: GameState, empire: Empire)
   }
   bot.reserve = 0;
   const site = findSite(state, bot.empire, kind);
-  return site ? [{ type: 'PlaceBuilding', empire: bot.empire, hex: site, kind }] : [];
+  return site ? [{ type: 'PlaceBuilding', empire: bot.empire, tile: site, kind }] : [];
 }
 
 export function cannonCommand(bot: Bot, state: GameState, empire: Empire): Command | null {

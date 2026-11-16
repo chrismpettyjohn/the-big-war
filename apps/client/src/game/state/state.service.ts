@@ -3,11 +3,11 @@ import { isClaimable } from '../map/terrain.service';
 import type { Empire } from '../empire/empire.types';
 import { labelWorld } from '../map/world-labels.service';
 import type { GameConfig } from '../config/config.types';
-import type { HexGrid, WorldLabels } from '../map/map.types';
+import type { MapGrid, WorldLabels } from '../map/map.types';
 import { createWorldIndex } from '../map/world-index.service';
 import { createRng } from '@the-big-war/game-engine/rng/rng.service';
 
-export function createBaseState(config: GameConfig, grid: HexGrid, empires: Empire[], map: WorldLabels = labelWorld(grid)): GameState {
+export function createBaseState(config: GameConfig, grid: MapGrid, empires: Empire[], map: WorldLabels = labelWorld(grid)): GameState {
   return {
     config,
     status: 'playing',
@@ -27,7 +27,7 @@ export function createBaseState(config: GameConfig, grid: HexGrid, empires: Empi
     unitEvents: [],
     nextUnitEventId: 1,
     spawnSites: [],
-    landHexCount: grid.cells.filter(cell => isClaimable(cell.terrain)).length,
+    landTileCount: grid.cells.filter(cell => isClaimable(cell.terrain)).length,
     elapsed: 0,
     tick: 0,
     speed: 1,

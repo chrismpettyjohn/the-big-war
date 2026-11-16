@@ -51,8 +51,8 @@ export const Hotbar = (props: HotbarProps) => {
       if (!dragging && Math.hypot(move.clientX - startX, move.clientY - startY) > DRAG_THRESHOLD) dragging = true;
       if (!dragging) return;
       props.controllers.dragOver({ x: move.clientX, y: move.clientY });
-      const hex = props.controllers.hoverHex();
-      const blocked = hex !== null && placementError(store.state, store.state.playerEmpire, hex, kind) !== null;
+      const tile = props.controllers.hoverTile();
+      const blocked = tile !== null && placementError(store.state, store.state.playerEmpire, tile, kind) !== null;
       document.body.style.cursor = blocked ? 'not-allowed' : '';
     };
     const onUp = (up: PointerEvent) => {

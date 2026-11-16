@@ -66,7 +66,7 @@ const KNOB_SETTLE = 3;
 const MIN_GAP_SECONDS: Partial<Record<SoundId, number>> = {
   click: 0.03,
   capture: 0.25,
-  hexLost: 0.5,
+  tileLost: 0.5,
   battle: 6,
   warCry: 1.5,
   pain: 0.7,

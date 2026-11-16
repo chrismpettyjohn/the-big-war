@@ -3,10 +3,10 @@ import { spawnUnits, testEmpire } from '../support/fixture';
 import { createRng } from '@the-big-war/game-engine/rng/rng.service';
 import type { Empire } from '@the-big-war/client/game/empire/empire.types';
 import type { GameState } from '@the-big-war/client/game/state/state.types';
+import type { Tile, MapGrid } from '@the-big-war/client/game/map/map.types';
 import { dispatch } from '@the-big-war/client/game/commands/commands.service';
 import { labelWorld } from '@the-big-war/client/game/map/world-labels.service';
 import type { GameConfig } from '@the-big-war/client/game/config/config.types';
-import type { HexCell, HexGrid } from '@the-big-war/client/game/map/map.types';
 import { makeGrid } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { createWorldIndex } from '@the-big-war/client/game/map/world-index.service';
 import { DEFAULT_GAME_CONFIG } from '@the-big-war/client/game/config/config.constants';
@@ -20,9 +20,9 @@ function createTestState(configOverrides: Partial<GameConfig> = {}): GameState {
     ...configOverrides,
   };
 
-  const grid: HexGrid = makeGrid<HexCell>(config.map.width, config.map.height, hex => ({
-    q: hex.q,
-    r: hex.r,
+  const grid: MapGrid = makeGrid<Tile>(config.map.width, config.map.height, tile => ({
+    x: tile.x,
+    y: tile.y,
     terrain: 'plain',
     biome: 'temperate',
     owner: -1,
@@ -35,7 +35,7 @@ function createTestState(configOverrides: Partial<GameConfig> = {}): GameState {
   }
 
   for (const cell of grid.cells) {
-    if (cell.q < 4) cell.owner = 0;
+    if (cell.x < 4) cell.owner = 0;
     else cell.owner = 1;
   }
 
@@ -57,7 +57,7 @@ function createTestState(configOverrides: Partial<GameConfig> = {}): GameState {
     unitEvents: [],
     nextUnitEventId: 1,
     spawnSites: [],
-    landHexCount: grid.cells.length,
+    landTileCount: grid.cells.length,
     map: labelWorld(grid),
     elapsed: 0,
     tick: 0,
@@ -78,7 +78,7 @@ function home(state: GameState, empire: number) {
 }
 
 function invade(state: GameState, units: readonly number[]) {
-  const size = state.config.map.hexSize;
+  const size = state.config.map.tileSize;
   return dispatch(state, {
     type: 'OrderUnits',
     empire: 0,

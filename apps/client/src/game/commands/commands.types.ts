@@ -3,7 +3,7 @@ import type { EmpireId } from '../empire/empire.types';
 import type { GameSpeed } from '../config/config.types';
 import type { BuildingKind } from '../building/building.types';
 import type { UnitId, UnitKind, UnitOrder } from '../unit/unit.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import type { CommandOutcome, CommandLogEntry as EngineCommandLogEntry } from '@the-big-war/game-engine/commands/command.types';
 
 export type CommandError =
@@ -35,33 +35,33 @@ export type CommandError =
 export interface PlaceBuildingCommand {
   readonly type: 'PlaceBuilding';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
   readonly kind: BuildingKind;
 }
 
 export interface DemolishBuildingCommand {
   readonly type: 'DemolishBuilding';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
 }
 
 export interface UpgradeBuildingCommand {
   readonly type: 'UpgradeBuilding';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
 }
 
 export interface TrainUnitCommand {
   readonly type: 'TrainUnit';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
   readonly kind: UnitKind;
 }
 
 export interface CancelUnitCommand {
   readonly type: 'CancelUnit';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
 }
 
 export interface OrderUnitsCommand {
@@ -74,22 +74,22 @@ export interface OrderUnitsCommand {
 export interface BuildShipCommand {
   readonly type: 'BuildShip';
   readonly empire: EmpireId;
-  readonly hex: Axial;
+  readonly tile: TileCoord;
 }
 
 export interface OrderShipCommand {
   readonly type: 'OrderShip';
   readonly empire: EmpireId;
   readonly ship: ShipId;
-  readonly target: Axial;
+  readonly target: TileCoord;
 }
 
 export interface FireCannonCommand {
   readonly type: 'FireCannon';
   readonly empire: EmpireId;
 
-  readonly from: Axial;
-  readonly target: Axial;
+  readonly from: TileCoord;
+  readonly target: TileCoord;
 }
 
 export interface StartResearchCommand {
@@ -114,7 +114,7 @@ export interface SelectFactionCommand {
 export interface ChooseSpawnCommand {
   readonly type: 'ChooseSpawn';
   readonly empire: EmpireId;
-  readonly target: Axial;
+  readonly target: TileCoord;
 }
 
 export interface ConfirmSpawnCommand {

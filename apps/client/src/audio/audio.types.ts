@@ -7,7 +7,7 @@ export type SoundId =
   | 'pain'
   | 'artillery'
   | 'capture'
-  | 'hexLost'
+  | 'tileLost'
   | 'battle'
   | 'build'
   | 'buildDone'
@@ -61,7 +61,7 @@ export interface MoodScore {
 }
 
 export interface MatchSnapshot {
-  readonly hexes: number;
+  readonly tiles: number;
   readonly research: number;
   readonly offers: number;
   readonly playerFronts: number;

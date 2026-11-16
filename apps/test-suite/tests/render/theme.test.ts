@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { hexShade, mixColor, parseCssColor, shadeColor } from '@the-big-war/client/render/theme';
+import { tileShade, mixColor, parseCssColor, shadeColor } from '@the-big-war/client/render/theme';
 
 describe('parseCssColor', () => {
   test('parses #rrggbb and #rgb', () => {
@@ -38,22 +38,22 @@ describe('colour helpers', () => {
   });
 });
 
-describe('hexShade', () => {
+describe('tileShade', () => {
   test('is deterministic and inside the declared band', () => {
-    const first = hexShade(12, -7);
-    const second = hexShade(12, -7);
+    const first = tileShade(12, -7);
+    const second = tileShade(12, -7);
     expect(first).toBe(second);
     expect(first).toBeGreaterThan(0.9);
     expect(first).toBeLessThan(1.1);
   });
 
-  test('varies across neighbouring hexes', () => {
+  test('varies across neighbouring tiles', () => {
     const values = new Set([
-      hexShade(0, 0),
-      hexShade(1, 0),
-      hexShade(0, 1),
-      hexShade(5, -3),
-      hexShade(-2, 4),
+      tileShade(0, 0),
+      tileShade(1, 0),
+      tileShade(0, 1),
+      tileShade(5, -3),
+      tileShade(-2, 4),
     ]);
     
     expect(values.size).toBeGreaterThanOrEqual(3);

@@ -1,9 +1,9 @@
-import type { HexCell } from './map.types';
+import type { Tile } from './map.types';
 import type { EmpireId } from '../empire/empire.types';
 
 export interface WorldIndex {
   readonly tiles: Map<EmpireId, Set<number>>;
-  readonly sortedTiles: Map<EmpireId, readonly HexCell[]>;
+  readonly sortedTiles: Map<EmpireId, readonly Tile[]>;
   readonly buildings: number[];
   readonly roads: number[];
   readonly empireBuildings: Map<EmpireId, number[]>;

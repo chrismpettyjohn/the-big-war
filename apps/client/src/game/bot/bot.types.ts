@@ -1,7 +1,7 @@
 import type { UnitId } from '../unit/unit.types';
 import type { EmpireId } from '../empire/empire.types';
 import type { Rng } from '@the-big-war/game-engine/rng/rng.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 export interface BotPersonality {
   readonly aggression: number;
@@ -52,12 +52,12 @@ export interface BotOptions {
 }
 
 export interface HostileEdge {
-  readonly from: Axial;
-  readonly target: Axial;
+  readonly from: TileCoord;
+  readonly target: TileCoord;
   readonly defender: EmpireId;
 }
 
 export interface CannonShot {
-  readonly from: Axial;
-  readonly target: Axial;
+  readonly from: TileCoord;
+  readonly target: TileCoord;
 }

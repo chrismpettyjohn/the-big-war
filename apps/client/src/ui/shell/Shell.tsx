@@ -5,10 +5,10 @@ import { Hotbar } from '../hotbar/Hotbar';
 import { UnitBar } from '../unit-bar/UnitBar';
 import { AboutView } from '../about/AboutView';
 import { VOID_COLOR } from '../../render/theme';
-import { HexPanel } from '../hex-panel/HexPanel';
 import { UnitMenu } from '../unit-menu/UnitMenu';
 import { audio } from '../../audio/audio.service';
 import { EndScreen } from '../end-screen/EndScreen';
+import { TilePanel } from '../tile-panel/TilePanel';
 import { WikiPanel } from '../wiki-panel/WikiPanel';
 import { aboutCard, openAbout } from '../about/about';
 import { BuildPanel } from '../build-panel/BuildPanel';
@@ -150,7 +150,7 @@ export const Shell = () => {
 
   const pendingOfferCount = () => pendingOffersTo(store.state, store.state.playerEmpire).length;
 
-  const selectedCell = () => store.live.cellAt(runtime()?.controllers.selectedHex() ?? null);
+  const selectedCell = () => store.live.cellAt(runtime()?.controllers.selectedTile() ?? null);
 
   const ownPortSelected = () => {
     const cell = selectedCell();
@@ -251,10 +251,10 @@ export const Shell = () => {
           <WikiPanel focus={wikiFocus()} onClose={closePanel('wiki')} />
         </Show>
         <Show when={ownPortSelected() && runtime()}>
-          {active => <HexPanel controllers={active().controllers} onClose={() => active().controllers.selectHex(null)} />}
+          {active => <TilePanel controllers={active().controllers} onClose={() => active().controllers.selectTile(null)} />}
         </Show>
         <Show when={ownProducerSelected() && runtime()}>
-          {active => <ProductionPanel controllers={active().controllers} onClose={() => active().controllers.selectHex(null)} />}
+          {active => <ProductionPanel controllers={active().controllers} onClose={() => active().controllers.selectTile(null)} />}
         </Show>
         <Show when={runtime()}>
           {active => (

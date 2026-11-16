@@ -19,7 +19,7 @@ function view(state: GameState): unknown {
     speed: state.speed,
     winner: state.winner,
     playerEmpire: state.playerEmpire,
-    landHexCount: state.landHexCount,
+    landTileCount: state.landTileCount,
     endReason: state.endReason,
     spawnSites: state.spawnSites,
     production: state.production,
@@ -132,8 +132,8 @@ function raiseArmies(state: GameState, perEmpire: number): void {
   }
   state.units.forEach((unit, at) => {
     if (at % 3 !== 0) return;
-    unit.tx += state.config.map.hexSize * 4;
-    unit.ty += state.config.map.hexSize * 2;
+    unit.tx += state.config.map.tileSize * 4;
+    unit.ty += state.config.map.tileSize * 2;
   });
 }
 

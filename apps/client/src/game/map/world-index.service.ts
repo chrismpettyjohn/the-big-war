@@ -1,9 +1,9 @@
 import type { GameState } from '../state/state.types';
 import type { WorldIndex } from './world-index.types';
 import type { EmpireId } from '../empire/empire.types';
+import type { Biome, Tile, MapGrid } from './map.types';
 import type { BiomeConfig } from '../config/config.types';
 import { NEUTRAL_OWNER } from '../empire/empire.constants';
-import type { Biome, HexCell, HexGrid } from './map.types';
 import type { Building } from '../building/building.types';
 import { gridIndex } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
@@ -39,7 +39,7 @@ function buildingsOf(index: WorldIndex, empire: EmpireId): number[] {
 
 type BiomeTable = Readonly<Record<Biome, BiomeConfig>>;
 
-function tilePopulation(biomes: BiomeTable | undefined, cell: HexCell): number {
+function tilePopulation(biomes: BiomeTable | undefined, cell: Tile): number {
   return biomes?.[cell.biome]?.population ?? 1;
 }
 
@@ -68,15 +68,15 @@ function markChanged(index: WorldIndex, at: number): void {
   index.changedTiles.push(at);
 }
 
-export function addRoad(state: GameState, cell: HexCell): void {
+export function addRoad(state: GameState, cell: Tile): void {
   if (cell.road) return;
   cell.road = true;
-  state.index.roads.push(gridIndex(state.grid, cell.q, cell.r));
+  state.index.roads.push(gridIndex(state.grid, cell.x, cell.y));
   markTile(state, cell);
 }
 
-export function markTile(state: GameState, cell: HexCell): void {
-  markChanged(state.index, gridIndex(state.grid, cell.q, cell.r));
+export function markTile(state: GameState, cell: Tile): void {
+  markChanged(state.index, gridIndex(state.grid, cell.x, cell.y));
 }
 
 export function drainChangedTiles(index: WorldIndex, visit: (at: number) => void): void {
@@ -87,7 +87,7 @@ export function drainChangedTiles(index: WorldIndex, visit: (at: number) => void
   index.changedTiles.length = 0;
 }
 
-export function createWorldIndex(grid: HexGrid, biomes?: BiomeTable): WorldIndex {
+export function createWorldIndex(grid: MapGrid, biomes?: BiomeTable): WorldIndex {
   const index: WorldIndex = {
     tiles: new Map(),
     sortedTiles: new Map(),
@@ -107,9 +107,9 @@ export function createWorldIndex(grid: HexGrid, biomes?: BiomeTable): WorldIndex
   return index;
 }
 
-export function setOwner(state: GameState, cell: HexCell, owner: EmpireId): void {
+export function setOwner(state: GameState, cell: Tile, owner: EmpireId): void {
   if (cell.owner === owner) return;
-  const at = gridIndex(state.grid, cell.q, cell.r);
+  const at = gridIndex(state.grid, cell.x, cell.y);
   const { index } = state;
   const population = tilePopulation(state.config.biomes, cell);
   removeTile(index, cell.owner, at, population);
@@ -122,8 +122,8 @@ export function setOwner(state: GameState, cell: HexCell, owner: EmpireId): void
   markChanged(index, at);
 }
 
-export function setBuilding(state: GameState, cell: HexCell, building: Building | null): void {
-  const at = gridIndex(state.grid, cell.q, cell.r);
+export function setBuilding(state: GameState, cell: Tile, building: Building | null): void {
+  const at = gridIndex(state.grid, cell.x, cell.y);
   const { index } = state;
   if (building && !cell.building) {
     insertSorted(index.buildings, at);
@@ -145,7 +145,7 @@ export function populationWeight(state: GameState, empire: EmpireId): number {
   return state.index.population.get(empire) ?? 0;
 }
 
-export function ownedCells(state: GameState, empire: EmpireId): readonly HexCell[] {
+export function ownedCells(state: GameState, empire: EmpireId): readonly Tile[] {
   const cached = state.index.sortedTiles.get(empire);
   if (cached) return cached;
   const tiles = state.index.tiles.get(empire);
@@ -155,11 +155,11 @@ export function ownedCells(state: GameState, empire: EmpireId): readonly HexCell
   return sorted;
 }
 
-export function allBuildingCells(state: GameState): HexCell[] {
+export function allBuildingCells(state: GameState): Tile[] {
   return state.index.buildings.map(at => state.grid.cells[at]!);
 }
 
-export function buildingCellsOf(state: GameState, empire: EmpireId): HexCell[] {
+export function buildingCellsOf(state: GameState, empire: EmpireId): Tile[] {
   const list = state.index.empireBuildings.get(empire);
   return list ? list.map(at => state.grid.cells[at]!) : [];
 }

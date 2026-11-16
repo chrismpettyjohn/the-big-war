@@ -1,6 +1,6 @@
 import type { Bot } from './bot.types';
 import { BOT_TUNING } from './bot.constants';
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import { finishedPorts } from '../ship/ship.service';
 import { isClaimable } from '../map/terrain.service';
 import type { Empire } from '../empire/empire.types';
@@ -12,7 +12,7 @@ import { NEUTRAL_OWNER } from '../empire/empire.constants';
 import { buildingCellsOf } from '../map/world-index.service';
 import { pick } from '@the-big-war/game-engine/rng/rng.service';
 import { UNIT_KINDS, UNIT_STATS } from '../unit/unit.constants';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { gridAt, gridIndex, ring } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { cellAtPixel, hostileUnits, isWalkable, populationCap, populationOf, unitsOf } from '../unit/unit.service';
 import { armyPower, armyShare, hasFreeBoat, hostileUnitsNear, overseasTarget, incomeEstimate, intruders, rivalVehicleShare, workforce } from './bot-queries.service';
@@ -94,7 +94,7 @@ function trainCommands(bot: Bot, state: GameState, empire: Empire, threatened: b
     const building = cell.building;
     if (!building || building.buildRemaining > 0 || building.demolishAt !== null) continue;
     if (building.kind !== 'barracks' && building.kind !== 'factory') continue;
-    const at = gridIndex(state.grid, cell.q, cell.r);
+    const at = gridIndex(state.grid, cell.x, cell.y);
     const line = state.production.find(item => item.at === at && item.building === building.id);
     if ((line?.queue.length ?? 0) >= BOT_TUNING.queueDepth) continue;
     const options = UNIT_KINDS.filter(
@@ -111,7 +111,7 @@ function trainCommands(bot: Bot, state: GameState, empire: Empire, threatened: b
     civilians -= UNIT_STATS[kind].civilians;
     bot.armyBudget = Math.max(0, bot.armyBudget - UNIT_STATS[kind].gold);
     if (scoutsShort) bot.cooldowns.set('scout', bot.clock);
-    commands.push({ type: 'TrainUnit', empire: empire.id, hex: { q: cell.q, r: cell.r }, kind });
+    commands.push({ type: 'TrainUnit', empire: empire.id, tile: { x: cell.x, y: cell.y }, kind });
   }
   return commands;
 }
@@ -132,9 +132,9 @@ function moveOrder(empire: Empire, units: readonly Unit[], x: number, y: number)
   };
 }
 
-function hexOrder(state: GameState, empire: Empire, units: readonly Unit[], hex: Axial): Command {
-  const size = state.config.map.hexSize;
-  return moveOrder(empire, units, (hex.q + 0.5) * size, (hex.r + 0.5) * size);
+function tileOrder(state: GameState, empire: Empire, units: readonly Unit[], tile: TileCoord): Command {
+  const size = state.config.map.tileSize;
+  return moveOrder(empire, units, (tile.x + 0.5) * size, (tile.y + 0.5) * size);
 }
 
 function trackStuck(bot: Bot, units: readonly Unit[]): void {
@@ -185,7 +185,7 @@ function armyCommands(bot: Bot, state: GameState, empire: Empire, threat: readon
   if (release.length > 0) {
     const centre = centroid(release);
     const ashore = nearestCell(state, centre.x, centre.y, cell => cell.owner === empire.id, new Set()) ?? home;
-    if (ashore) return [hexOrder(state, empire, release, ashore)];
+    if (ashore) return [tileOrder(state, empire, release, ashore)];
   }
   const alive = new Set(units.map(unit => unit.id));
   for (const id of bot.scouts) if (!alive.has(id)) bot.scouts.delete(id);
@@ -215,15 +215,15 @@ function armyCommands(bot: Bot, state: GameState, empire: Empire, threat: readon
       if (voyage) commands.push(voyage);
       continue;
     }
-    claimed.add(gridIndex(state.grid, goal.q, goal.r));
-    commands.push(hexOrder(state, empire, squad, goal));
+    claimed.add(gridIndex(state.grid, goal.x, goal.y));
+    commands.push(tileOrder(state, empire, squad, goal));
   }
 
   const army = units.filter(unit => !bot.scouts.has(unit.id) && !committed.has(unit.id));
   const rally = rallyPoint(state, empire);
   if (bot.skill.retreat && rally) {
     const hurt = army.filter(unit => unit.hp < UNIT_STATS[unit.kind].hp * BOT_TUNING.retreatHealth && unit.target === null);
-    if (hurt.length > 0) commands.push(hexOrder(state, empire, hurt, rally));
+    if (hurt.length > 0) commands.push(tileOrder(state, empire, hurt, rally));
   }
 
   const healthy = (unit: Unit): boolean => unit.hp >= UNIT_STATS[unit.kind].hp * BOT_TUNING.retreatHealth;
@@ -234,9 +234,9 @@ function armyCommands(bot: Bot, state: GameState, empire: Empire, threat: readon
   const enemy = atWar ? attackTarget(state, empire, centre.x, centre.y, claimed) : null;
   let spare = available;
   if (enemy) {
-    const size = state.config.map.hexSize;
-    const ex = (enemy.q + 0.5) * size;
-    const ey = (enemy.r + 0.5) * size;
+    const size = state.config.map.tileSize;
+    const ex = (enemy.x + 0.5) * size;
+    const ey = (enemy.y + 0.5) * size;
     const needed = armyPower(hostileUnitsNear(state, empire.id, ex, ey, BOT_TUNING.defenceRadius)) * bot.skill.attackRatio;
     if (armyPower(available) >= needed) {
       const byRange = [...available].sort((a, b) => Math.hypot(a.x - ex, a.y - ey) - Math.hypot(b.x - ex, b.y - ey));
@@ -247,8 +247,8 @@ function armyCommands(bot: Bot, state: GameState, empire: Empire, threat: readon
         strike.push(unit);
         power += armyPower([unit]);
       }
-      claimed.add(gridIndex(state.grid, enemy.q, enemy.r));
-      commands.push(hexOrder(state, empire, strike, enemy));
+      claimed.add(gridIndex(state.grid, enemy.x, enemy.y));
+      commands.push(tileOrder(state, empire, strike, enemy));
       const sent = new Set(strike.map(unit => unit.id));
       spare = available.filter(unit => !sent.has(unit.id));
     }
@@ -268,18 +268,18 @@ function defenceOrder(empire: Empire, units: readonly Unit[], threat: readonly U
 
 function spreadCommands(bot: Bot, state: GameState, empire: Empire, idle: readonly Unit[], claimed: Set<number>): Command[] {
   const commands: Command[] = [];
-  const claimable = (cell: HexCell): boolean => cell.owner === NEUTRAL_OWNER || (cell.owner >= 0 && hostileUnits(state, empire.id, cell.owner));
-  const size = state.config.map.hexSize;
+  const claimable = (cell: Tile): boolean => cell.owner === NEUTRAL_OWNER || (cell.owner >= 0 && hostileUnits(state, empire.id, cell.owner));
+  const size = state.config.map.tileSize;
   const pool: Unit[] = [];
   for (const unit of idle) {
     const cell = commands.length < BOT_TUNING.singlesPerCycle ? nearbyCell(state, unit, near => near.owner === NEUTRAL_OWNER, claimed) : null;
-    const safe = cell && hostileUnitsNear(state, empire.id, (cell.q + 0.5) * size, (cell.r + 0.5) * size, BOT_TUNING.defenceRadius).length === 0;
+    const safe = cell && hostileUnitsNear(state, empire.id, (cell.x + 0.5) * size, (cell.y + 0.5) * size, BOT_TUNING.defenceRadius).length === 0;
     if (!cell || !safe) {
       pool.push(unit);
       continue;
     }
-    claimed.add(gridIndex(state.grid, cell.q, cell.r));
-    commands.push(hexOrder(state, empire, [unit], cell));
+    claimed.add(gridIndex(state.grid, cell.x, cell.y));
+    commands.push(tileOrder(state, empire, [unit], cell));
   }
   const squadLimit = commands.length + BOT_TUNING.squadOrdersPerCycle;
   while (pool.length >= BOT_TUNING.attackGroupMin && commands.length < squadLimit) {
@@ -293,8 +293,8 @@ function spreadCommands(bot: Bot, state: GameState, empire: Empire, idle: readon
       if (voyage) commands.push(voyage);
       continue;
     }
-    claimed.add(gridIndex(state.grid, goal.q, goal.r));
-    commands.push(hexOrder(state, empire, squad, goal));
+    claimed.add(gridIndex(state.grid, goal.x, goal.y));
+    commands.push(tileOrder(state, empire, squad, goal));
   }
   return commands;
 }
@@ -303,19 +303,19 @@ function voyageCommand(bot: Bot, state: GameState, empire: Empire, squad: Unit[]
   if (!hasFreeBoat(state, empire.id) || state.units.some(unit => unit.empire === empire.id && unit.boarding !== null)) return null;
   const origin = cellAtPixel(state, squad[0]!.x, squad[0]!.y);
   if (!origin) return null;
-  const mass = state.map.landmass[gridIndex(state.grid, origin.q, origin.r)];
-  const ported = finishedPorts(state, empire.id).some(port => state.map.landmass[gridIndex(state.grid, port.q, port.r)] === mass);
+  const mass = state.map.landmass[gridIndex(state.grid, origin.x, origin.y)];
+  const ported = finishedPorts(state, empire.id).some(port => state.map.landmass[gridIndex(state.grid, port.x, port.y)] === mass);
   if (!ported) return null;
-  const recent = (hex: Axial): boolean =>
-    bot.clock - (bot.cooldowns.get(`beach:${gridIndex(state.grid, hex.q, hex.r)}`) ?? -Infinity) < BOT_TUNING.beachCooldown;
+  const recent = (tile: TileCoord): boolean =>
+    bot.clock - (bot.cooldowns.get(`beach:${gridIndex(state.grid, tile.x, tile.y)}`) ?? -Infinity) < BOT_TUNING.beachCooldown;
   const beach = overseasTarget(state, empire.id, recent);
   if (!beach) return null;
-  bot.cooldowns.set(`beach:${gridIndex(state.grid, beach.q, beach.r)}`, bot.clock);
-  if (gridAt(state.grid, beach)?.owner === NEUTRAL_OWNER) return hexOrder(state, empire, squad, beach);
-  const size = state.config.map.hexSize;
-  const needed = armyPower(hostileUnitsNear(state, empire.id, (beach.q + 0.5) * size, (beach.r + 0.5) * size, BOT_TUNING.defenceRadius)) * bot.skill.attackRatio;
+  bot.cooldowns.set(`beach:${gridIndex(state.grid, beach.x, beach.y)}`, bot.clock);
+  if (gridAt(state.grid, beach)?.owner === NEUTRAL_OWNER) return tileOrder(state, empire, squad, beach);
+  const size = state.config.map.tileSize;
+  const needed = armyPower(hostileUnitsNear(state, empire.id, (beach.x + 0.5) * size, (beach.y + 0.5) * size, BOT_TUNING.defenceRadius)) * bot.skill.attackRatio;
   const party = [...squad];
-  const nearby = pool.filter(unit => cellAtPixel(state, unit.x, unit.y) && state.map.landmass[gridIndex(state.grid, ...pixelHex(state, unit))] === mass);
+  const nearby = pool.filter(unit => cellAtPixel(state, unit.x, unit.y) && state.map.landmass[gridIndex(state.grid, ...pixelTile(state, unit))] === mass);
   for (const unit of nearby) {
     if (party.length >= BOT_TUNING.invasionMax || (party.length >= BOT_TUNING.invasionSize && armyPower(party) >= needed)) break;
     party.push(unit);
@@ -323,23 +323,23 @@ function voyageCommand(bot: Bot, state: GameState, empire: Empire, squad: Unit[]
   if (armyPower(party) < needed) return null;
   const sent = new Set(party.map(unit => unit.id));
   for (let at = pool.length - 1; at >= 0; at--) if (sent.has(pool[at]!.id)) pool.splice(at, 1);
-  return hexOrder(state, empire, party, beach);
+  return tileOrder(state, empire, party, beach);
 }
 
-function attackTarget(state: GameState, empire: Empire, x: number, y: number, taken: ReadonlySet<number>): HexCell | null {
-  const hostile = (cell: HexCell): boolean => cell.owner >= 0 && hostileUnits(state, empire.id, cell.owner);
+function attackTarget(state: GameState, empire: Empire, x: number, y: number, taken: ReadonlySet<number>): Tile | null {
+  const hostile = (cell: Tile): boolean => cell.owner >= 0 && hostileUnits(state, empire.id, cell.owner);
   const nearest = nearestCell(state, x, y, hostile, taken);
   if (!nearest) return null;
   const building = nearestCell(state, x, y, cell => hostile(cell) && cell.building !== null, taken);
   if (!building) return nearest;
-  const size = state.config.map.hexSize;
-  const gap = (cell: HexCell): number => Math.hypot((cell.q + 0.5) * size - x, (cell.r + 0.5) * size - y);
+  const size = state.config.map.tileSize;
+  const gap = (cell: Tile): number => Math.hypot((cell.x + 0.5) * size - x, (cell.y + 0.5) * size - y);
   return gap(building) <= gap(nearest) + BOT_TUNING.defenceRadius ? building : nearest;
 }
 
-function rallyPoint(state: GameState, empire: Empire): Axial | null {
+function rallyPoint(state: GameState, empire: Empire): TileCoord | null {
   const home = buildingCellsOf(state, empire.id).find(cell => cell.building?.kind === 'city') ?? buildingCellsOf(state, empire.id)[0];
-  return home ? { q: home.q, r: home.r } : null;
+  return home ? { x: home.x, y: home.y } : null;
 }
 
 let fullScans = 0;
@@ -348,57 +348,57 @@ function nearestCell(
   state: GameState,
   x: number,
   y: number,
-  accept: (cell: HexCell) => boolean,
+  accept: (cell: Tile) => boolean,
   taken: ReadonlySet<number>,
-): HexCell | null {
-  const size = state.config.map.hexSize;
+): Tile | null {
+  const size = state.config.map.tileSize;
   const origin = cellAtPixel(state, x, y);
-  const mass = origin ? state.map.landmass[gridIndex(state.grid, origin.q, origin.r)] : undefined;
+  const mass = origin ? state.map.landmass[gridIndex(state.grid, origin.x, origin.y)] : undefined;
   if (origin) {
     for (let radius = 1; radius <= BOT_TUNING.ringSearchRadius; radius++) {
-      for (const hex of ring({ q: origin.q, r: origin.r }, radius)) {
-        const cell: HexCell | undefined = gridAt(state.grid, hex);
+      for (const tile of ring({ x: origin.x, y: origin.y }, radius)) {
+        const cell: Tile | undefined = gridAt(state.grid, tile);
         if (!cell || !isClaimable(cell.terrain) || !isWalkable(cell) || !accept(cell)) continue;
-        const at = gridIndex(state.grid, cell.q, cell.r);
+        const at = gridIndex(state.grid, cell.x, cell.y);
         if (taken.has(at) || state.map.landmass[at] !== mass) continue;
-        if (clearWalk(state, x, y, (cell.q + 0.5) * size, (cell.r + 0.5) * size)) return cell;
+        if (clearWalk(state, x, y, (cell.x + 0.5) * size, (cell.y + 0.5) * size)) return cell;
       }
     }
   }
   if (fullScans <= 0) return null;
   fullScans -= 1;
-  const nearest: { cell: HexCell; gap: number }[] = [];
+  const nearest: { cell: Tile; gap: number }[] = [];
   for (const cell of state.grid.cells) {
     if (!isClaimable(cell.terrain) || !isWalkable(cell) || !accept(cell)) continue;
-    if (mass !== undefined && state.map.landmass[gridIndex(state.grid, cell.q, cell.r)] !== mass) continue;
-    const gap = Math.hypot((cell.q + 0.5) * size - x, (cell.r + 0.5) * size - y);
+    if (mass !== undefined && state.map.landmass[gridIndex(state.grid, cell.x, cell.y)] !== mass) continue;
+    const gap = Math.hypot((cell.x + 0.5) * size - x, (cell.y + 0.5) * size - y);
     if (nearest.length >= BOT_TUNING.targetCandidates && gap >= nearest[nearest.length - 1]!.gap) continue;
-    if (taken.has(gridIndex(state.grid, cell.q, cell.r))) continue;
+    if (taken.has(gridIndex(state.grid, cell.x, cell.y))) continue;
     let at = nearest.length;
     while (at > 0 && nearest[at - 1]!.gap > gap) at -= 1;
     nearest.splice(at, 0, { cell, gap });
     if (nearest.length > BOT_TUNING.targetCandidates) nearest.pop();
   }
-  return nearest.find(item => clearWalk(state, x, y, (item.cell.q + 0.5) * size, (item.cell.r + 0.5) * size))?.cell ?? null;
+  return nearest.find(item => clearWalk(state, x, y, (item.cell.x + 0.5) * size, (item.cell.y + 0.5) * size))?.cell ?? null;
 }
 
-function pixelHex(state: GameState, unit: Unit): [number, number] {
+function pixelTile(state: GameState, unit: Unit): [number, number] {
   const cell = cellAtPixel(state, unit.x, unit.y)!;
-  return [cell.q, cell.r];
+  return [cell.x, cell.y];
 }
 
-function nearbyCell(state: GameState, unit: Unit, accept: (cell: HexCell) => boolean, taken: ReadonlySet<number>): HexCell | null {
+function nearbyCell(state: GameState, unit: Unit, accept: (cell: Tile) => boolean, taken: ReadonlySet<number>): Tile | null {
   const origin = cellAtPixel(state, unit.x, unit.y);
   if (!origin) return null;
-  const size = state.config.map.hexSize;
-  const mass = state.map.landmass[gridIndex(state.grid, origin.q, origin.r)];
+  const size = state.config.map.tileSize;
+  const mass = state.map.landmass[gridIndex(state.grid, origin.x, origin.y)];
   for (let radius = 1; radius <= BOT_TUNING.localSearchRadius; radius++) {
-    for (const hex of ring({ q: origin.q, r: origin.r }, radius)) {
-      const cell: HexCell | undefined = gridAt(state.grid, hex);
+    for (const tile of ring({ x: origin.x, y: origin.y }, radius)) {
+      const cell: Tile | undefined = gridAt(state.grid, tile);
       if (!cell || !isClaimable(cell.terrain) || !isWalkable(cell) || !accept(cell)) continue;
-      const at = gridIndex(state.grid, cell.q, cell.r);
+      const at = gridIndex(state.grid, cell.x, cell.y);
       if (taken.has(at) || state.map.landmass[at] !== mass) continue;
-      if (clearWalk(state, unit.x, unit.y, (cell.q + 0.5) * size, (cell.r + 0.5) * size)) return cell;
+      if (clearWalk(state, unit.x, unit.y, (cell.x + 0.5) * size, (cell.y + 0.5) * size)) return cell;
     }
   }
   return null;

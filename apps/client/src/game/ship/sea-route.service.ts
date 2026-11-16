@@ -1,25 +1,25 @@
 import { isWater } from '../map/terrain.service';
 import type { CoastTile, SeaIndex } from './ship.types';
-import type { HexGrid, WorldLabels } from '../map/map.types';
+import type { MapGrid, WorldLabels } from '../map/map.types';
 import { neighbourIndices } from '../map/world-labels.service';
 import { aStar } from '@the-big-war/game-engine/pathfinding/a-star.service';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 
 const SECTOR_SIZE = 8;
 
 const indexes = new WeakMap<WorldLabels, SeaIndex>();
 
 function sectorOf(at: number, width: number): number {
-  const q = at % width;
-  const r = (at - q) / width;
-  return Math.floor(q / SECTOR_SIZE) + Math.floor(r / SECTOR_SIZE) * width;
+  const x = at % width;
+  const y = (at - x) / width;
+  return Math.floor(x / SECTOR_SIZE) + Math.floor(y / SECTOR_SIZE) * width;
 }
 
-function floodRegions(grid: HexGrid, labels: WorldLabels): { regionOf: Int32Array; centres: Axial[] } {
+function floodRegions(grid: MapGrid, labels: WorldLabels): { regionOf: Int32Array; centres: TileCoord[] } {
   const { width, height } = grid;
   const regionOf = new Int32Array(width * height).fill(-1);
   const near = new Int32Array(4);
-  const centres: Axial[] = [];
+  const centres: TileCoord[] = [];
   for (let start = 0; start < regionOf.length; start++) {
     if (regionOf[start] !== -1 || labels.waterBody[start]! < 0) continue;
     const region = centres.length;
@@ -31,9 +31,9 @@ function floodRegions(grid: HexGrid, labels: WorldLabels): { regionOf: Int32Arra
     let size = 0;
     while (stack.length > 0) {
       const at = stack.pop()!;
-      const q = at % width;
-      sumQ += q;
-      sumR += (at - q) / width;
+      const x = at % width;
+      sumQ += x;
+      sumR += (at - x) / width;
       size += 1;
       const count = neighbourIndices(at, width, height, near);
       for (let i = 0; i < count; i++) {
@@ -43,12 +43,12 @@ function floodRegions(grid: HexGrid, labels: WorldLabels): { regionOf: Int32Arra
         stack.push(next);
       }
     }
-    centres.push({ q: sumQ / size, r: sumR / size });
+    centres.push({ x: sumQ / size, y: sumR / size });
   }
   return { regionOf, centres };
 }
 
-function linkRegions(grid: HexGrid, regionOf: Int32Array, count: number): number[][] {
+function linkRegions(grid: MapGrid, regionOf: Int32Array, count: number): number[][] {
   const { width, height } = grid;
   const links = Array.from({ length: count }, () => new Set<number>());
   const near = new Int32Array(4);
@@ -70,7 +70,7 @@ function addCoast(map: Map<number, CoastTile[]>, key: number, tile: CoastTile): 
   else map.set(key, [tile]);
 }
 
-function createSeaIndex(grid: HexGrid, labels: WorldLabels): SeaIndex {
+function createSeaIndex(grid: MapGrid, labels: WorldLabels): SeaIndex {
   const { width, height, cells } = grid;
   const { regionOf, centres } = floodRegions(grid, labels);
   const coastByBody = new Map<number, CoastTile[]>();
@@ -94,7 +94,7 @@ function createSeaIndex(grid: HexGrid, labels: WorldLabels): SeaIndex {
   return { regionOf, centres, links: linkRegions(grid, regionOf, centres.length), coastByBody, coastByLandmass };
 }
 
-export function seaIndex(grid: HexGrid, labels: WorldLabels): SeaIndex {
+export function seaIndex(grid: MapGrid, labels: WorldLabels): SeaIndex {
   let index = indexes.get(labels);
   if (!index) {
     index = createSeaIndex(grid, labels);
@@ -113,7 +113,7 @@ export function sameWater(labels: WorldLabels, a: number, b: number): boolean {
 
 function regionCorridor(index: SeaIndex, from: number, to: number): Set<number> | null {
   const goal = index.centres[to]!;
-  const gap = (a: Axial, b: Axial) => Math.abs(a.q - b.q) + Math.abs(a.r - b.r);
+  const gap = (a: TileCoord, b: TileCoord) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   const path = aStar({
     start: from,
     goal: to,
@@ -125,7 +125,7 @@ function regionCorridor(index: SeaIndex, from: number, to: number): Set<number> 
   return path ? new Set(path) : null;
 }
 
-export function findSeaRoute(grid: HexGrid, labels: WorldLabels, from: number, to: number): number[] | null {
+export function findSeaRoute(grid: MapGrid, labels: WorldLabels, from: number, to: number): number[] | null {
   if (!sameWater(labels, from, to)) return null;
   const index = seaIndex(grid, labels);
   const corridor = regionCorridor(index, index.regionOf[from]!, index.regionOf[to]!);
@@ -138,8 +138,8 @@ export function findSeaRoute(grid: HexGrid, labels: WorldLabels, from: number, t
     start: from,
     goal: to,
     heuristic: node => {
-      const q = node % width;
-      return Math.abs(q - goalQ) + Math.abs((node - q) / width - goalR);
+      const x = node % width;
+      return Math.abs(x - goalQ) + Math.abs((node - x) / width - goalR);
     },
     neighbors: (node, visit) => {
       const count = neighbourIndices(node, width, height, near);

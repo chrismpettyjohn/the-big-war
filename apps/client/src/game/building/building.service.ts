@@ -1,4 +1,4 @@
-import type { HexCell } from '../map/map.types';
+import type { Tile } from '../map/map.types';
 import type { GameState } from '../state/state.types';
 import type { EmpireId } from '../empire/empire.types';
 import { hasUnlock } from '../research/research.service';
@@ -8,8 +8,8 @@ import { isPassable, isWater } from '../map/terrain.service';
 import type { CommandError } from '../commands/commands.types';
 import { ENGINE_TUNING } from '../simulation/simulation.constants';
 import type { Building, BuildingKind, OwnedBuilding } from './building.types';
-import type { Axial } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { resolveModifier } from '@the-big-war/game-engine/modifier/modifier.service';
+import type { TileCoord } from '@the-big-war/game-engine/world-tile/world-tile.types';
 import { area, gridAt, neighbors } from '@the-big-war/game-engine/world-tile/world-tile.service';
 import { CLEARS_TERRAIN, FLAT_COST_BUILDINGS, PRODUCTION_BUILDINGS } from './building.constants';
 
@@ -36,7 +36,7 @@ export function buildingCost(state: GameState, empireId: EmpireId, kind: Buildin
   const empire = state.empires[empireId];
   const { buildingCostStep, tilesPerFreeBuilding } = state.config.economy;
   const placed = FLAT_COST_BUILDINGS.has(kind) ? 0 : countPlacedOfKind(state, empireId, kind);
-  const excess = Math.max(0, placed - Math.floor((empire?.hexCount ?? 0) / tilesPerFreeBuilding));
+  const excess = Math.max(0, placed - Math.floor((empire?.tileCount ?? 0) / tilesPerFreeBuilding));
   const base = state.config.buildings[kind].cost * (1 + buildingCostStep * excess);
   return empire ? resolveModifier(base, empire.bonuses.buildCost) : base;
 }
@@ -51,7 +51,7 @@ export function ownedBuildings(state: GameState, empireId: EmpireId): OwnedBuild
   const out: OwnedBuilding[] = [];
   for (const cell of buildingCellsOf(state, empireId)) {
     if (!cell.building || cell.building.buildRemaining > 0) continue;
-    out.push({ hex: { q: cell.q, r: cell.r }, cell, building: cell.building });
+    out.push({ tile: { x: cell.x, y: cell.y }, cell, building: cell.building });
   }
   return out;
 }
@@ -68,14 +68,14 @@ function countPlacedOfKind(state: GameState, empireId: EmpireId, kind: BuildingK
 export function countSupport(
   state: GameState,
   empireId: EmpireId,
-  hex: Axial,
+  tile: TileCoord,
   radius: number,
-  predicate: (kind: BuildingKind, cell: HexCell) => boolean,
+  predicate: (kind: BuildingKind, cell: Tile) => boolean,
   minLevel = 1,
   square = false,
 ): number {
   let count = 0;
-  for (const candidate of square ? squareArea(hex, radius) : area(hex, radius)) {
+  for (const candidate of square ? squareArea(tile, radius) : area(tile, radius)) {
     const cell = gridAt(state.grid, candidate);
     if (!cell || cell.owner !== empireId || !cell.building || cell.building.buildRemaining > 0) continue;
     if (predicate(cell.building.kind, cell) && cell.building.level >= minLevel) count += 1;
@@ -83,10 +83,10 @@ export function countSupport(
   return count;
 }
 
-function squareArea(center: Axial, radius: number): Axial[] {
-  const results: Axial[] = [];
-  for (let dr = -radius; dr <= radius; dr++) {
-    for (let dq = -radius; dq <= radius; dq++) results.push({ q: center.q + dq, r: center.r + dr });
+function squareArea(center: TileCoord, radius: number): TileCoord[] {
+  const results: TileCoord[] = [];
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) results.push({ x: center.x + dx, y: center.y + dy });
   }
   return results;
 }
@@ -94,12 +94,12 @@ function squareArea(center: Axial, radius: number): Axial[] {
 export function placementError(
   state: GameState,
   empireId: EmpireId,
-  hex: Axial,
+  tile: TileCoord,
   kind: BuildingKind,
 ): CommandError | null {
   const empire = state.empires[empireId];
   if (!empire || !empire.alive) return 'no_empire';
-  const cell = gridAt(state.grid, hex);
+  const cell = gridAt(state.grid, tile);
   if (!cell) return 'invalid_target';
   const spec = state.config.buildings[kind];
   if (empire.gold < buildingCost(state, empireId, kind)) return 'insufficient_gold';
@@ -117,9 +117,9 @@ export function placementError(
   return null;
 }
 
-function touchesWater(state: GameState, cell: HexCell): boolean {
-  return neighbors(cell).some(hex => {
-    const next = gridAt(state.grid, hex);
+function touchesWater(state: GameState, cell: Tile): boolean {
+  return neighbors(cell).some(tile => {
+    const next = gridAt(state.grid, tile);
     return !!next && isWater(next.terrain);
   });
 }
@@ -135,10 +135,10 @@ export function upgradeCost(state: GameState, building: Building): number {
   return building.kind === 'port' ? portUpgradeCost(state, building) : 0;
 }
 
-export function upgradeError(state: GameState, empireId: EmpireId, hex: Axial): CommandError | null {
+export function upgradeError(state: GameState, empireId: EmpireId, tile: TileCoord): CommandError | null {
   const empire = state.empires[empireId];
   if (!empire || !empire.alive) return 'no_empire';
-  const cell = gridAt(state.grid, hex);
+  const cell = gridAt(state.grid, tile);
   const building = cell?.building;
   if (!cell || cell.owner !== empireId || !building || building.buildRemaining > 0) return 'invalid_target';
   if (building.demolishAt !== null) return 'invalid_target';

@@ -1,4 +1,4 @@
-import type { HexRange } from './terrain-layer';
+import type { TileRange } from './terrain-layer';
 import type { GameState } from '../game/state/state.types';
 import { DANGER_COLOR, ACCENT_COLOR, ownerColor } from './theme';
 import { allBuildingCells } from '../game/map/world-index.service';
@@ -7,7 +7,7 @@ import type { Ship, ShipId, ShipKind } from '../game/ship/ship.types';
 import { isBlockaded, isFinishedPort } from '../game/ship/ship.service';
 import { SHIP_SPRITES, SHIP_SPRITE_WIDTH, SPRITE_PALETTE } from './pixel-sprites';
 import type { Pixel } from '@the-big-war/game-engine/world-tile/world-tile.types';
-import { axialToPixel, gridCoord } from '@the-big-war/game-engine/world-tile/world-tile.service';
+import { tileToPixel, gridCoord } from '@the-big-war/game-engine/world-tile/world-tile.service';
 
 const MIN_ART_PX = 2;
 const ART_PX_PER_TILE_PX = 0.12;
@@ -43,19 +43,19 @@ export class ShipsLayer {
     this.container.addChild(this.marks);
   }
 
-  draw(state: GameState, hexSize: number, scale: number, range: HexRange | null, selected: ShipId | null): void {
-    const tilePx = hexSize * scale;
+  draw(state: GameState, tileSize: number, scale: number, range: TileRange | null, selected: ShipId | null): void {
+    const tilePx = tileSize * scale;
     const artPx = Math.max(MIN_ART_PX, tilePx * ART_PX_PER_TILE_PX);
     const live = new Set<ShipId>();
     this.marks.clear();
-    this.drawBlockades(state, hexSize, scale);
+    this.drawBlockades(state, tileSize, scale);
     for (const ship of state.ships) {
       if (ship.hp <= 0) continue;
       live.add(ship.id);
       const entry = this.entryFor(ship.id);
-      const at = shipPixel(ship, hexSize);
+      const at = shipPixel(ship, tileSize);
       entry.root.visible = inRange(ship, range);
-      if (ship.id === selected) this.drawCourse(state, ship, at, hexSize, scale);
+      if (ship.id === selected) this.drawCourse(state, ship, at, tileSize, scale);
       if (!entry.root.visible) continue;
       entry.root.position.set(at.x, at.y);
       entry.root.scale.set(1 / scale);
@@ -76,29 +76,29 @@ export class ShipsLayer {
     this.blockaded = [];
   }
 
-  private drawBlockades(state: GameState, hexSize: number, scale: number): void {
+  private drawBlockades(state: GameState, tileSize: number, scale: number): void {
     if (++this.frame >= BLOCKADE_REFRESH_FRAMES) {
       this.frame = 0;
       this.blockaded = [];
       if (state.ships.some(ship => ship.kind === 'battleship')) {
         for (const cell of allBuildingCells(state)) {
-          if (isFinishedPort(cell) && isBlockaded(state, cell)) this.blockaded.push(axialToPixel(cell, hexSize));
+          if (isFinishedPort(cell) && isBlockaded(state, cell)) this.blockaded.push(tileToPixel(cell, tileSize));
         }
       }
     }
     for (const at of this.blockaded) {
-      this.marks.circle(at.x, at.y, Math.max(hexSize, 10 / scale));
+      this.marks.circle(at.x, at.y, Math.max(tileSize, 10 / scale));
       this.marks.stroke({ width: 2 / scale, color: DANGER_COLOR });
     }
   }
 
-  private drawCourse(state: GameState, ship: Ship, from: Pixel, hexSize: number, scale: number): void {
+  private drawCourse(state: GameState, ship: Ship, from: Pixel, tileSize: number, scale: number): void {
     const path = ship.path.slice(ship.pathAt);
     if (path.length === 0) return;
     this.marks.moveTo(from.x, from.y);
     let end = from;
     for (const at of path) {
-      end = axialToPixel(gridCoord(state.grid, at), hexSize);
+      end = tileToPixel(gridCoord(state.grid, at), tileSize);
       this.marks.lineTo(end.x, end.y);
     }
     this.marks.stroke({ width: 2 / scale, color: ACCENT_COLOR, alpha: 0.8 });
@@ -107,7 +107,7 @@ export class ShipsLayer {
   }
 
   private paint(entry: ShipEntry, state: GameState, ship: Ship, artPx: number, selected: boolean): void {
-    if (ship.next && ship.next.q !== ship.pos.q) entry.facing = ship.next.q < ship.pos.q ? -1 : 1;
+    if (ship.next && ship.next.x !== ship.pos.x) entry.facing = ship.next.x < ship.pos.x ? -1 : 1;
     const art = SHIP_SPRITES[ship.kind];
     const halfWidth = (SHIP_SPRITE_WIDTH * artPx) / 2;
     const top = -(art.length * artPx) / 2;
@@ -205,15 +205,15 @@ function shipLabel(parent: Container): Text {
   return label;
 }
 
-function shipPixel(ship: Ship, hexSize: number): Pixel {
-  const from = axialToPixel(ship.pos, hexSize);
+function shipPixel(ship: Ship, tileSize: number): Pixel {
+  const from = tileToPixel(ship.pos, tileSize);
   if (!ship.next) return from;
-  const to = axialToPixel(ship.next, hexSize);
+  const to = tileToPixel(ship.next, tileSize);
   return { x: from.x + (to.x - from.x) * ship.progress, y: from.y + (to.y - from.y) * ship.progress };
 }
 
-function inRange(ship: Ship, range: HexRange | null): boolean {
+function inRange(ship: Ship, range: TileRange | null): boolean {
   if (!range) return false;
-  const { q, r } = ship.pos;
-  return q >= range.minQ - CULL_MARGIN && q <= range.maxQ + CULL_MARGIN && r >= range.minR - CULL_MARGIN && r <= range.maxR + CULL_MARGIN;
+  const { x, y } = ship.pos;
+  return x >= range.minX - CULL_MARGIN && x <= range.maxX + CULL_MARGIN && y >= range.minY - CULL_MARGIN && y <= range.maxY + CULL_MARGIN;
 }
